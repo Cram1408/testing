@@ -36,21 +36,9 @@ class AdminManagementController extends Controller
         return view('admin.admins.create', compact('modules', 'roleTemplates'));
     }
 
-    /**
-     * Store new administrator account and assign role & permissions.
-     */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'name'       => 'required|string|max:100',
-            'email'      => 'required|email|max:100|unique:users,email',
-            'password'   => 'required|string|min:6|confirmed',
-            'role_type'  => 'required|in:super_admin,admin',
-            'role_title' => 'required|string|max:100',
-            'modules'    => 'nullable|array',
-            'modules.*'  => 'string',
-            'phone'      => 'nullable|string|max:20',
-        ]);
+        $validated = $this->validateAdmin($request);
 
         $user = User::create([
             'name'              => $validated['name'],
@@ -61,21 +49,13 @@ class AdminManagementController extends Controller
             'email_verified_at' => now(),
         ]);
 
-        $modulesToAssign = $validated['role_type'] === 'super_admin'
-            ? array_keys(AdminRoleService::getModules())
-            : ($validated['modules'] ?? ['dashboard']);
-
-        AdminRoleService::setPermissions($user->id, $modulesToAssign, $validated['role_title']);
+        $this->assignRoleAndPermissions($user, $validated);
 
         return redirect()->route('admin.admins.index')->with('success', "Administrator {$user->name} created successfully.");
     }
 
-    /**
-     * Show edit form for an existing administrator.
-     */
     public function edit(User $admin)
     {
-        // Protect regular admin from editing other super admins unless they are a super admin
         if ($admin->isSuperAdmin() && !auth()->user()->isSuperAdmin()) {
             abort(403, 'Unauthorized.');
         }
@@ -88,21 +68,9 @@ class AdminManagementController extends Controller
         return view('admin.admins.edit', compact('admin', 'modules', 'roleTemplates', 'userModules', 'roleTitle'));
     }
 
-    /**
-     * Update administrator details, role, and module permissions.
-     */
     public function update(Request $request, User $admin)
     {
-        $validated = $request->validate([
-            'name'       => 'required|string|max:100',
-            'email'      => 'required|email|max:100|unique:users,email,' . $admin->id,
-            'password'   => 'nullable|string|min:6|confirmed',
-            'role_type'  => 'required|in:super_admin,admin',
-            'role_title' => 'required|string|max:100',
-            'modules'    => 'nullable|array',
-            'modules.*'  => 'string',
-            'phone'      => 'nullable|string|max:20',
-        ]);
+        $validated = $this->validateAdmin($request, $admin->id);
 
         $updateData = [
             'name'  => $validated['name'],
@@ -116,12 +84,7 @@ class AdminManagementController extends Controller
         }
 
         $admin->update($updateData);
-
-        $modulesToAssign = $validated['role_type'] === 'super_admin'
-            ? array_keys(AdminRoleService::getModules())
-            : ($validated['modules'] ?? ['dashboard']);
-
-        AdminRoleService::setPermissions($admin->id, $modulesToAssign, $validated['role_title']);
+        $this->assignRoleAndPermissions($admin, $validated);
 
         return redirect()->route('admin.admins.index')->with('success', "Administrator {$admin->name} updated successfully.");
     }
@@ -159,6 +122,32 @@ class AdminManagementController extends Controller
         $admin->delete();
 
         return redirect()->route('admin.admins.index')->with('success', "Administrator {$name} deleted successfully.");
+    }
+
+    private function validateAdmin(Request $request, ?int $ignoreId = null): array
+    {
+        $uniqueEmail = $ignoreId ? 'unique:users,email,' . $ignoreId : 'unique:users,email';
+        $passwordRule = $ignoreId ? 'nullable|string|min:6|confirmed' : 'required|string|min:6|confirmed';
+
+        return $request->validate([
+            'name'       => 'required|string|max:100',
+            'email'      => 'required|email|max:100|' . $uniqueEmail,
+            'password'   => $passwordRule,
+            'role_type'  => 'required|in:super_admin,admin',
+            'role_title' => 'required|string|max:100',
+            'modules'    => 'nullable|array',
+            'modules.*'  => 'string',
+            'phone'      => 'nullable|string|max:20',
+        ]);
+    }
+
+    private function assignRoleAndPermissions(User $user, array $validated): void
+    {
+        $modules = $validated['role_type'] === 'super_admin'
+            ? array_keys(AdminRoleService::getModules())
+            : ($validated['modules'] ?? ['dashboard']);
+
+        AdminRoleService::setPermissions($user->id, $modules, $validated['role_title']);
     }
 }
 

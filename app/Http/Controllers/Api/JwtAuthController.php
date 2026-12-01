@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\JwtService;
+use App\Support\ValidationRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -19,55 +20,27 @@ class JwtAuthController extends Controller
      */
     public function register(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:100',
-                'regex:/^[a-zA-Z\s]+$/',
-            ],
-            'email' => [
-                'required',
-                'email',
-                'max:100',
-                'unique:users,email',
-            ],
-            'password' => [
-                'required',
-                'string',
-                'min:6',
-                'confirmed',
-            ],
-            'phone' => [
-                'required',
-                'digits:10',
-                'regex:/^[6-9]\d{9}$/',
-            ],
-            'address'     => 'nullable|string|max:255',
-            'city'        => ['nullable', 'string', 'max:100', 'regex:/^[a-zA-Z\s]+$/'],
-            'state'       => ['nullable', 'string', 'max:100', 'regex:/^[a-zA-Z\s]+$/'],
-            'postal_code' => ['nullable', 'digits:6', 'regex:/^\d{6}$/'],
-            'avatar'      => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
-        ], [
-            'name.required'        => 'Full name is required.',
-            'name.regex'           => 'Full name may only contain alphabetic characters and spaces.',
-            'email.required'       => 'Email address is required.',
-            'email.email'          => 'Please provide a valid email address.',
-            'email.unique'         => 'An account with this email address already exists.',
-            'password.required'    => 'Password is required.',
-            'password.min'         => 'Password must be at least 6 characters.',
-            'password.confirmed'   => 'Password confirmation does not match.',
-            'phone.required'       => 'Phone number is required.',
-            'phone.digits'         => 'Phone number must contain exactly 10 digits.',
-            'phone.regex'          => 'Phone number must be a valid 10-digit number starting with 6–9.',
-            'city.regex'           => 'City may only contain alphabetic characters and spaces.',
-            'state.regex'          => 'State may only contain alphabetic characters and spaces.',
-            'postal_code.digits'   => 'PIN code must contain exactly 6 digits.',
-            'postal_code.regex'    => 'PIN code must contain exactly 6 digits.',
-            'avatar.image'         => 'The profile picture must be an image file.',
-            'avatar.mimes'         => 'The profile picture must be a JPG, PNG, or WEBP image.',
-            'avatar.max'           => 'The profile picture size must not exceed 2MB.',
-        ]);
+        $validated = $request->validate(
+            array_merge(
+                ValidationRules::name(),
+                [
+                    'email'    => ['required', 'email', 'max:100', 'unique:users,email'],
+                    'password' => ['required', 'string', 'min:6', 'confirmed'],
+                    'address'  => 'nullable|string|max:255',
+                ],
+                ValidationRules::phone('phone', true),
+                ValidationRules::addressFields(false),
+                ValidationRules::avatar()
+            ),
+            array_merge(ValidationRules::commonMessages(), [
+                'email.required'     => 'Email address is required.',
+                'email.email'        => 'Please provide a valid email address.',
+                'email.unique'       => 'An account with this email address already exists.',
+                'password.required'  => 'Password is required.',
+                'password.min'       => 'Password must be at least 6 characters.',
+                'password.confirmed' => 'Password confirmation does not match.',
+            ])
+        );
 
         $avatarPath = null;
         if ($request->hasFile('avatar')) {

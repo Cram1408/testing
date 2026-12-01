@@ -195,9 +195,6 @@
                         <span class="block">Mukhwas</span>
                         <span class="block whitespace-nowrap">(Mouth Freshener)</span>
                     </a>
-                    {{-- <a href="{{ route('shop.category', 'sweet-pickles-murabba') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'sweet-pickles-murabba' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
-                        Chunda & Murabba
-                    </a> --}}
                     <a href="{{ route('about') }}" class="px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('about') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Our Heritage
                     </a>

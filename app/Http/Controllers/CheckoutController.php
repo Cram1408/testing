@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\ProductVariant;
 use App\Services\CartService;
+use App\Support\ValidationRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -41,53 +42,20 @@ class CheckoutController extends Controller
             return redirect()->route('shop.index')->with('error', 'Your cart is empty.');
         }
 
-        $validated = $request->validate([
-            'customer_name' => [
-                'required',
-                'string',
-                'max:100',
-                'regex:/^[a-zA-Z\s]+$/',
-            ],
-            'customer_email' => 'required|email|max:100',
-            'customer_phone' => [
-                'required',
-                'digits:10',
-                'regex:/^[6-9]\d{9}$/',
-            ],
-            'shipping_address' => 'required|string|max:255',
-            'city' => [
-                'required',
-                'string',
-                'max:100',
-                'regex:/^[a-zA-Z\s]+$/',
-            ],
-            'state' => [
-                'required',
-                'string',
-                'max:100',
-                'regex:/^[a-zA-Z\s]+$/',
-            ],
-            'postal_code' => [
-                'required',
-                'digits:6',
-                'regex:/^\d{6}$/',
-            ],
-            'payment_method' => 'required|in:cod,online_upi,card',
-            'notes' => 'nullable|string|max:500',
-        ], [
-            'customer_name.required' => 'Full name is required.',
-            'customer_name.regex' => 'Full name may only contain alphabetic characters and spaces. Numbers and special characters are not allowed.',
-            'customer_phone.required' => 'Mobile number is required.',
-            'customer_phone.digits' => 'Mobile number must contain exactly 10 digits.',
-            'customer_phone.regex' => 'Mobile number must be a valid 10-digit number without alphabets or special characters.',
-            'city.required' => 'City is required.',
-            'city.regex' => 'City may only contain alphabetic characters and spaces. Numbers and special characters are not allowed.',
-            'state.required' => 'State is required.',
-            'state.regex' => 'State may only contain alphabetic characters and spaces. Numbers and special characters are not allowed.',
-            'postal_code.required' => 'PIN code is required.',
-            'postal_code.digits' => 'PIN code must contain exactly 6 digits.',
-            'postal_code.regex' => 'PIN code must contain exactly 6 digits without any alphabets or special characters.',
-        ]);
+        $validated = $request->validate(
+            array_merge(
+                ValidationRules::name('customer_name'),
+                [
+                    'customer_email'   => 'required|email|max:100',
+                    'shipping_address' => 'required|string|max:255',
+                    'payment_method'   => 'required|in:cod,online_upi,card',
+                    'notes'            => 'nullable|string|max:500',
+                ],
+                ValidationRules::phone('customer_phone', true),
+                ValidationRules::addressFields(true)
+            ),
+            ValidationRules::commonMessages('customer_name', 'customer_phone')
+        );
 
         $subtotal = $this->cartService->getSubtotal();
         $shipping = $this->cartService->getShippingFee();
