@@ -85,6 +85,33 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #B45309;
         }
+        /* Smooth Announcement Marquee */
+        @keyframes announcement-marquee {
+            0% {
+                transform: translateX(0);
+            }
+            100% {
+                transform: translateX(-50%);
+            }
+        }
+        .announcement-marquee-container {
+            -webkit-mask-image: linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
+            mask-image: linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
+        }
+        .announcement-marquee-track {
+            display: flex;
+            width: max-content;
+            animation: announcement-marquee 32s linear infinite;
+            will-change: transform;
+        }
+        .announcement-marquee-container:hover .announcement-marquee-track {
+            animation-play-state: paused;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .announcement-marquee-track {
+                animation: none;
+            }
+        }
     </style>
 
     @stack('styles')
@@ -100,23 +127,33 @@
         $supportPhone       = \App\Services\SettingService::get('support_phone', '+91 98765 43210');
     @endphp
     @if($announcementActive)
-    <div class="bg-gradient-to-r from-amber-700 via-amber-800 to-amber-900 text-amber-100 text-xs py-2 px-4 shadow-sm border-b border-amber-600/30">
-        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-1 text-center sm:text-left">
-            <div class="flex items-center gap-2 font-medium">
-                <span class="inline-block px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] uppercase tracking-wider font-bold border border-amber-400/30">{{ $announcementBadge }}</span>
-                <span>{{ $announcementText }}</span>
-            </div>
-            <div class="flex items-center gap-4 text-xs">
-                <span class="hidden md:inline-flex items-center gap-1.5"><i class="fa-solid fa-truck-fast text-amber-300"></i> Free Delivery above ₹{{ $freeShippingMin }}</span>
-                <span class="hidden md:inline-block text-amber-500/60">•</span>
-                <a href="{{ route('orders.track.index') }}" class="hover:text-amber-300 transition-colors flex items-center gap-1 underline underline-offset-2">
-                    <i class="fa-solid fa-map-location-dot"></i> Track Order
-                </a>
-                <span class="text-amber-500/60">•</span>
-                <a href="tel:{{ preg_replace('/[^\d+]/', '', $supportPhone) }}" class="hover:text-amber-300 transition-colors flex items-center gap-1 font-semibold">
-                    <i class="fa-solid fa-phone text-[10px]"></i> {{ $supportPhone }}
-                </a>
-            </div>
+    <div class="bg-gradient-to-r from-amber-700 via-amber-800 to-amber-900 text-amber-100 text-xs py-2 shadow-sm border-b border-amber-600/30 w-full overflow-hidden announcement-marquee-container">
+        <div class="announcement-marquee-track font-medium whitespace-nowrap">
+            @for ($copy = 0; $copy < 2; $copy++)
+                <div class="flex items-center shrink-0" @if($copy === 1) aria-hidden="true" @endif>
+                    @for ($i = 0; $i < 2; $i++)
+                        <div class="flex items-center gap-4 pr-10">
+                            <div class="flex items-center gap-2">
+                                @if(!empty($announcementBadge))
+                                    <span class="inline-block px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] uppercase tracking-wider font-bold border border-amber-400/30 shrink-0">{{ $announcementBadge }}</span>
+                                @endif
+                                <span>{{ $announcementText }}</span>
+                            </div>
+                            <span class="text-amber-500/60">•</span>
+                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-truck-fast text-amber-300"></i> Free Delivery above ₹{{ $freeShippingMin }}</span>
+                            <span class="text-amber-500/60">•</span>
+                            <a href="{{ route('orders.track.index') }}" class="hover:text-amber-300 transition-colors inline-flex items-center gap-1 underline underline-offset-2">
+                                <i class="fa-solid fa-map-location-dot"></i> Track Order
+                            </a>
+                            <span class="text-amber-500/60">•</span>
+                            <a href="tel:{{ preg_replace('/[^\d+]/', '', $supportPhone) }}" class="hover:text-amber-300 transition-colors inline-flex items-center gap-1 font-semibold">
+                                <i class="fa-solid fa-phone text-[10px]"></i> {{ $supportPhone }}
+                            </a>
+                            <span class="text-amber-400/70 pl-6">✦</span>
+                        </div>
+                    @endfor
+                </div>
+            @endfor
         </div>
     </div>
     @endif
@@ -148,19 +185,20 @@
                     <a href="{{ route('home') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('home') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Home
                     </a>
-                    <a href="{{ route('shop.index') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('shop.index') && !request('category') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('shop.index') }}" class="px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('shop.index') && !request('category') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         All Products
                     </a>
-                    <a href="{{ route('shop.category', 'traditional-pickles') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'traditional-pickles' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('shop.category', 'traditional-pickles') }}" class="px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'traditional-pickles' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Achar (Pickles)
                     </a>
-                    <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'royal-mukhwas' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
-                        Royal Mukhwas
+                    <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'royal-mukhwas' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                        <span class="block">Mukhwas</span>
+                        <span class="block whitespace-nowrap">(Mouth Freshener)</span>
                     </a>
                     {{-- <a href="{{ route('shop.category', 'sweet-pickles-murabba') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'sweet-pickles-murabba' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Chunda & Murabba
                     </a> --}}
-                    <a href="{{ route('about') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('about') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('about') }}" class="px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('about') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Our Heritage
                     </a>
                     <a href="{{ route('contact') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('contact') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
@@ -255,7 +293,7 @@
             <a href="{{ route('home') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold {{ request()->routeIs('home') ? 'bg-amber-100 text-amber-800' : 'text-slate-700 hover:bg-amber-50' }}">Home</a>
             <a href="{{ route('shop.index') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">All Products</a>
             <a href="{{ route('shop.category', 'traditional-pickles') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Achar (Pickles)</a>
-            <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Royal Mukhwas</a>
+            <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Mukhwas (Mouth Freshener)</a>
             <a href="{{ route('shop.category', 'sweet-pickles-murabba') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Chunda & Murabba</a>
             <a href="{{ route('about') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Our Heritage</a>
             <a href="{{ route('contact') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Contact Us</a>
@@ -423,8 +461,7 @@
                         </span>
                     </div>
                     <p class="text-xs text-amber-200/70 leading-relaxed max-w-sm">
-                        Reviving authentic Indian culinary nostalgia. Our pickles are hand-cured under natural sunlight in earthenware barnis using cold-pressed kachi ghani mustard oil, while our royal mukhwas blends carry centuries-old post-meal digestive wisdom.
-                    </p>
+                        Reviving the authentic nostalgia of traditional Indian flavours. Our pickles are lovingly hand-cured under natural sunlight in traditional earthenware barnis using cold-pressed Kachi Ghani mustard oil. Our royal Mukhwas blends bring together aromatic ingredients and generations-old post-meal traditions.                    </p>
                     <div class="flex items-center gap-3 pt-2">
                         <span class="w-8 h-8 rounded-full bg-amber-950 flex items-center justify-center text-amber-400 hover:bg-amber-600 hover:text-white transition-colors cursor-pointer text-xs"><i class="fa-brands fa-instagram"></i></span>
                         <span class="w-8 h-8 rounded-full bg-amber-950 flex items-center justify-center text-amber-400 hover:bg-amber-600 hover:text-white transition-colors cursor-pointer text-xs"><i class="fa-brands fa-facebook-f"></i></span>
@@ -453,7 +490,7 @@
                         <li><a href="{{ route('cart.index') }}" class="hover:text-white transition-colors">Shopping Basket</a></li>
                         <li><a href="{{ route('about') }}" class="hover:text-white transition-colors">Our Recipe Heritage</a></li>
                         <li><a href="{{ route('contact') }}" class="hover:text-white transition-colors">Customer Support</a></li>
-                        <li><a href="{{ route('admin.login') }}" class="hover:text-amber-400 transition-colors text-amber-400/80"><i class="fa-solid fa-lock text-[10px] mr-1"></i> Admin Portal</a></li>
+                        <!-- <li><a href="{{ route('admin.login') }}" class="hover:text-amber-400 transition-colors text-amber-400/80"><i class="fa-solid fa-lock text-[10px] mr-1"></i> Admin Portal</a></li> -->
                     </ul>
                 </div>
 
@@ -484,7 +521,7 @@
 
             <!-- Footer Bottom -->
             <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-amber-300/60">
-                <p>© {{ date('Y') }} AchaarG Indian Pickles & Mukhwas. All rights reserved.</p>
+                <p>© {{ date('Y') }} AchaarG. Indian Pickles & Mukhwas. All rights reserved.</p>
                 <div class="flex items-center gap-4">
                     <span>Safe & Secure Payments</span>
                     <span class="text-amber-400/70"><i class="fa-brands fa-cc-visa text-base"></i></span>

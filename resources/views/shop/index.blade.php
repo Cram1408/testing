@@ -19,10 +19,10 @@
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
                 <h1 class="font-serif-heading text-3xl sm:text-4xl font-extrabold text-slate-900">
-                    {{ $currentCategory ? $currentCategory->name : 'All Handcrafted Pickles & Mukhwas' }}
+                    {{ $currentCategory ? $currentCategory->name : 'Explore Our Handcrafted Pickles & Mukhwas' }}
                 </h1>
                 <p class="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl">
-                    {{ $currentCategory ? $currentCategory->description : 'Explore small-batch pickles made with raw ingredients and cold-pressed oil, alongside aromatic digestive mouth fresheners.' }}
+                    {{ $currentCategory ? $currentCategory->description : 'Explore our small-batch pickles, crafted with raw ingredients and cold-pressed oil, alongside our aromatic digestive mouth fresheners.' }}
                 </p>
             </div>
             <div class="text-xs font-semibold text-slate-500">

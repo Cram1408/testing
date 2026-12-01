@@ -57,7 +57,7 @@
                     </div>
                     <div class="flex items-center gap-2.5">
                         <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 text-sm">
-                            <i class="fa-solid fa-box-check"></i>
+                            <i class="fa-solid fa-jar"></i>
                         </div>
                         <span class="text-xs font-semibold leading-tight">Glass Jar Safety Sealed</span>
                     </div>

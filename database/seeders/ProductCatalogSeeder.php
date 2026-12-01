@@ -19,7 +19,7 @@ class ProductCatalogSeeder extends Seeder
             ['slug' => 'traditional-pickles'],
             [
                 'name' => 'Traditional Pickles (Achar)',
-                'description' => 'Authentic homemade sun-dried pickles prepared with cold-pressed mustard oil, ground spices, and heirloom recipes.',
+                'description' => 'Discover the authentic taste of traditional Indian pickles, crafted using sun-dried ingredients, cold-pressed mustard oil, aromatic spices, and time-honoured family recipes.',
                 'image' => 'images/products/mango_pickle.png',
                 'is_active' => true,
                 'sort_order' => 1,
