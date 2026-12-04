@@ -76,7 +76,7 @@
                     </div>
 
                     <!-- Floating Quality Card -->
-                    <div class="absolute -bottom-6 -left-6 bg-white/95 backdrop-blur-md p-4 rounded-2xl shadow-xl border border-amber-100 flex items-center gap-3">
+                    <div class="absolute bottom-3 left-3 sm:-bottom-6 sm:-left-6 bg-white/95 backdrop-blur-md p-3 sm:p-4 rounded-2xl shadow-xl border border-amber-100 flex items-center gap-3 max-w-[calc(100%-1.5rem)]">
                         <div class="w-12 h-12 rounded-xl bg-amber-600 text-white flex items-center justify-center text-xl shrink-0">
                             <i class="fa-solid fa-award"></i>
                         </div>
@@ -237,10 +237,10 @@
             
             <div class="lg:col-span-6 relative">
                 <div class="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-100">
-                    <img src="{{ asset('images/products/mango_pickle.png') }}" alt="Tradition of Indian Pickles" class="w-full h-[450px] object-cover">
+                    <img src="{{ asset('images/products/mango_pickle.png') }}" alt="Tradition of Indian Pickles" class="w-full h-[300px] sm:h-[450px] object-cover">
                 </div>
                 <!-- Mini floating story card -->
-                <div class="absolute -bottom-6 -right-6 bg-amber-900 text-amber-100 p-6 rounded-3xl shadow-2xl max-w-xs border border-amber-700">
+                <div class="absolute bottom-3 right-3 sm:-bottom-6 sm:-right-6 bg-amber-900 text-amber-100 p-4 sm:p-6 rounded-3xl shadow-2xl max-w-[230px] sm:max-w-xs border border-amber-700">
                     <div class="font-serif-heading text-3xl font-extrabold text-amber-300">30+ Days</div>
                     <p class="text-xs font-medium text-amber-200/80 mt-1">Sun-cured in glazed clay barnis to develop natural lactobacillus tang & rich depth.</p>
                 </div>

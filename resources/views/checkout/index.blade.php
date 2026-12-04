@@ -126,51 +126,59 @@
                         <h3 class="font-serif-heading font-bold text-lg text-slate-900">Payment Option</h3>
                     </div>
 
+                    @php
+                        $enableOnline = \App\Services\SettingService::get('enable_online_upi', true);
+                        $enableCod = \App\Services\SettingService::get('enable_cod', true);
+                    @endphp
                     <div class="space-y-3">
-                        <!-- UPI / Online Gateway -->
-                        <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 bg-amber-50/40 border-amber-300">
-                            <input type="radio" name="payment_method" value="online_upi" checked class="mt-1 text-amber-700 focus:ring-amber-500">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-qrcode text-amber-700 text-sm"></i>
-                                        <span>Instant UPI / QR Code (Recommended)</span>
-                                    </span>
-                                    <span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Zero Extra Fee</span>
+                        @if($enableOnline)
+                            <!-- UPI / Online Gateway -->
+                            <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 bg-amber-50/40 border-amber-300">
+                                <input type="radio" name="payment_method" value="online_upi" checked class="mt-1 text-amber-700 focus:ring-amber-500">
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-qrcode text-amber-700 text-sm"></i>
+                                            <span>Instant UPI / QR Code (Recommended)</span>
+                                        </span>
+                                        <span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Zero Extra Fee</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 mt-1">Google Pay, PhonePe, Paytm, BHIM or any UPI App.</p>
                                 </div>
-                                <p class="text-[11px] text-slate-500 mt-1">Google Pay, PhonePe, Paytm, BHIM or any UPI App.</p>
-                            </div>
-                        </label>
+                            </label>
 
-                        <!-- Cards / NetBanking -->
-                        <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 border-slate-200 bg-white">
-                            <input type="radio" name="payment_method" value="card" class="mt-1 text-amber-700 focus:ring-amber-500">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-credit-card text-amber-700 text-sm"></i>
-                                        <span>Credit / Debit Card / Net Banking</span>
-                                    </span>
-                                    <span class="text-[10px] text-slate-400">Visa, Mastercard, RuPay</span>
+                            <!-- Cards / NetBanking -->
+                            <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 border-slate-200 bg-white">
+                                <input type="radio" name="payment_method" value="card" class="mt-1 text-amber-700 focus:ring-amber-500">
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-credit-card text-amber-700 text-sm"></i>
+                                            <span>Credit / Debit Card / Net Banking</span>
+                                        </span>
+                                        <span class="text-[10px] text-slate-400">Visa, Mastercard, RuPay</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 mt-1">Instant confirmation with 256-bit encrypted security.</p>
                                 </div>
-                                <p class="text-[11px] text-slate-500 mt-1">Instant confirmation with 256-bit encrypted security.</p>
-                            </div>
-                        </label>
+                            </label>
+                        @endif
 
-                        <!-- Cash on Delivery -->
-                        <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 border-slate-200 bg-white">
-                            <input type="radio" name="payment_method" value="cod" class="mt-1 text-amber-700 focus:ring-amber-500">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-hand-holding-dollar text-amber-700 text-sm"></i>
-                                        <span>Cash on Delivery (COD)</span>
-                                    </span>
-                                    <span class="text-[10px] text-amber-800 font-bold bg-amber-100 px-2 py-0.5 rounded-full">Pay upon delivery</span>
+                        @if($enableCod)
+                            <!-- Cash on Delivery -->
+                            <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 border-slate-200 bg-white">
+                                <input type="radio" name="payment_method" value="cod" {{ !$enableOnline ? 'checked' : '' }} class="mt-1 text-amber-700 focus:ring-amber-500">
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-hand-holding-dollar text-amber-700 text-sm"></i>
+                                            <span>Cash on Delivery (COD)</span>
+                                        </span>
+                                        <span class="text-[10px] text-amber-800 font-bold bg-amber-100 px-2 py-0.5 rounded-full">Pay upon delivery</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 mt-1">Hand over cash or scan delivery partner's QR at your door.</p>
                                 </div>
-                                <p class="text-[11px] text-slate-500 mt-1">Hand over cash or scan delivery partner's QR at your door.</p>
-                            </div>
-                        </label>
+                            </label>
+                        @endif
                     </div>
                 </div>
 

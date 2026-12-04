@@ -67,8 +67,6 @@ class CheckoutController extends Controller
                 // Generate unique order number
                 $orderNumber = 'ORD-' . date('Ym') . '-' . strtoupper(Str::random(5));
 
-                $paymentStatus = ($validated['payment_method'] === 'cod') ? 'pending' : 'paid';
-
                 $order = Order::create([
                     'order_number' => $orderNumber,
                     'user_id' => auth()->id(),
@@ -84,7 +82,7 @@ class CheckoutController extends Controller
                     'discount_amount' => 0.00,
                     'total_amount' => $total,
                     'payment_method' => $validated['payment_method'],
-                    'payment_status' => $paymentStatus,
+                    'payment_status' => 'pending',
                     'order_status' => 'pending',
                     'notes' => $validated['notes'] ?? null,
                 ]);
@@ -115,7 +113,10 @@ class CheckoutController extends Controller
                 return $order;
             });
 
-            // Clear cart upon successful order placement
+            if ($order->payment_method !== 'cod') {
+                return redirect()->route('payment.checkout', $order->order_number);
+            }
+
             $this->cartService->clear();
 
             return redirect()->route('checkout.confirmation', $order->order_number)

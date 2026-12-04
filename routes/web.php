@@ -4,6 +4,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OrderTrackingController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ShopController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,12 @@ Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.in
 Route::post('/checkout', [CheckoutController::class, 'process'])->name('checkout.process');
 Route::get('/order-confirmed/{orderNumber}', [CheckoutController::class, 'confirmation'])->name('checkout.confirmation');
 Route::get('/orders/{orderNumber}/invoice', [CheckoutController::class, 'invoice'])->name('order.invoice');
+
+Route::get('/payment/{orderNumber}', [PaymentController::class, 'show'])->name('payment.checkout');
+Route::post('/payment/{orderNumber}/verify', [PaymentController::class, 'verify'])->name('payment.verify');
+Route::post('/payment/{orderNumber}/failed', [PaymentController::class, 'failed'])->name('payment.failed');
+Route::post('/payment/{orderNumber}/cod', [PaymentController::class, 'switchToCod'])->name('payment.cod');
+Route::post('/payment/{orderNumber}/cancel', [PaymentController::class, 'cancel'])->name('payment.cancel');
 
 Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('orders.track.index');
 Route::post('/track-order', [OrderTrackingController::class, 'track'])->name('orders.track.post');

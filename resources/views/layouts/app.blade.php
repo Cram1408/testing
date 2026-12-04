@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-[#FDFBF7]">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-[#FDFBF7] overflow-x-clip">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -63,6 +63,9 @@
     </script>
 
     <style>
+        html, body {
+            overflow-x: clip;
+        }
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
             background-color: #FDFBF7;
@@ -116,7 +119,7 @@
 
     @stack('styles')
 </head>
-<body class="flex flex-col min-h-screen text-slate-800 antialiased selection:bg-amber-500 selection:text-white">
+<body class="flex flex-col min-h-screen text-slate-800 antialiased overflow-x-clip selection:bg-amber-500 selection:text-white">
 
     <!-- Top Announcement Bar -->
     @php
@@ -164,16 +167,16 @@
             <div class="flex items-center justify-between h-20 gap-4">
 
                 <!-- Logo & Brand -->
-                <div class="flex items-center gap-3">
-                    <a href="{{ route('home') }}" class="flex items-center gap-3 group">
-                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-800 flex items-center justify-center text-white shadow-md shadow-amber-800/20 group-hover:scale-105 transition-transform border border-amber-400/40">
-                            <i class="fa-solid fa-jar text-2xl text-amber-100"></i>
+                <div class="flex items-center gap-3 shrink-0">
+                    <a href="{{ route('home') }}" class="flex items-center gap-2.5 sm:gap-3 group">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-800 flex items-center justify-center text-white shadow-md shadow-amber-800/20 group-hover:scale-105 transition-transform border border-amber-400/40 shrink-0">
+                            <i class="fa-solid fa-jar text-xl sm:text-2xl text-amber-100"></i>
                         </div>
                         <div class="flex flex-col">
-                            <span class="font-serif-heading text-2xl font-bold tracking-tight text-amber-950 group-hover:text-amber-700 transition-colors leading-tight">
+                            <span class="font-serif-heading text-xl sm:text-2xl font-bold tracking-tight text-amber-950 group-hover:text-amber-700 transition-colors leading-tight">
                                 AchaarG
                             </span>
-                            <span class="text-[10px] tracking-widest uppercase font-semibold text-amber-700">
+                            <span class="text-[9px] sm:text-[10px] tracking-widest uppercase font-semibold text-amber-700 whitespace-nowrap">
                                 Pickles & Mukhwas
                             </span>
                         </div>
@@ -181,36 +184,42 @@
                 </div>
 
                 <!-- Desktop Nav Links -->
-                <nav class="hidden lg:flex items-center gap-1 text-sm font-semibold text-slate-700">
-                    <a href="{{ route('home') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('home') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                <nav class="hidden lg:flex items-center gap-0.5 xl:gap-1.5 text-xs xl:text-sm font-semibold text-slate-700 shrink-0">
+                    <a href="{{ route('home') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('home') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Home
                     </a>
-                    <a href="{{ route('shop.index') }}" class="px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('shop.index') && !request('category') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('shop.index') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('shop.index') && !request('category') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         All Products
                     </a>
-                    <a href="{{ route('shop.category', 'traditional-pickles') }}" class="px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'traditional-pickles' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
-                        Achar (Pickles)
+                    <a href="{{ route('shop.category', 'traditional-pickles') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'traditional-pickles' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                        <span class="block">Achar</span>
+                        <span class="block whitespace-nowrap">(Pickles)</span>
                     </a>
-                    <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'royal-mukhwas' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'royal-mukhwas' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         <span class="block">Mukhwas</span>
                         <span class="block whitespace-nowrap">(Mouth Freshener)</span>
                     </a>
-                    <a href="{{ route('about') }}" class="px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('about') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('about') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('about') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Our Heritage
                     </a>
-                    <a href="{{ route('contact') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('contact') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('contact') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('contact') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Contact
                     </a>
                 </nav>
 
                 <!-- Search & Actions -->
-                <div class="flex items-center gap-3">
-                    <!-- Search Input (Desktop) -->
-                    <form action="{{ route('shop.index') }}" method="GET" class="hidden md:flex relative items-center w-52 lg:w-64">
+                <div class="flex items-center gap-2 xl:gap-3 shrink-0">
+                    <!-- Search Input (Tablet & Extra-Wide Desktop) -->
+                    <form action="{{ route('shop.index') }}" method="GET" class="hidden md:flex lg:hidden 2xl:flex relative items-center w-44 2xl:w-56">
                         <input type="text" name="q" value="{{ request('q') }}" placeholder="Search achar, saunf..." 
-                            class="w-full bg-amber-50/70 border border-amber-200/80 rounded-full py-1.5 pl-9 pr-4 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 transition-all placeholder:text-slate-400">
-                        <i class="fa-solid fa-magnifying-glass absolute left-3 text-slate-400 text-xs"></i>
+                            class="w-full bg-[#FFFDF9] border border-amber-200 rounded-full py-1.5 pl-9 pr-4 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 transition-all placeholder:text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 text-slate-400 text-xs pointer-events-none"></i>
                     </form>
+                    <!-- Search Toggle Button (Laptop / Standard Desktop) -->
+                    <button type="button" onclick="toggleDesktopSearch()" aria-label="Search Products" title="Search Products"
+                        class="hidden lg:flex 2xl:hidden items-center justify-center w-10 h-10 rounded-xl border border-amber-200/60 bg-amber-50/40 text-slate-700 hover:text-amber-700 hover:bg-amber-50 transition-colors">
+                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                    </button>
 
                     <!-- Account / Auth Dropdown -->
                     <div class="relative group">
@@ -278,6 +287,23 @@
                 </div>
 
             </div>
+        </div>
+
+        <!-- Expandable Desktop Search Bar (Laptop / Standard Desktop) -->
+        <div id="desktopSearchBar" class="hidden lg:hidden border-t border-amber-100 bg-[#FFFDF9] px-4 sm:px-6 lg:px-8 py-3 shadow-sm">
+            <form action="{{ route('shop.index') }}" method="GET" class="max-w-xl mx-auto relative flex items-center gap-2">
+                <div class="relative flex-1">
+                    <input id="desktopSearchInput" type="text" name="q" value="{{ request('q') }}" placeholder="Search pickles, mukhwas, spices..."
+                        class="w-full bg-white border border-amber-200 rounded-full py-2 pl-10 pr-4 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 placeholder:text-slate-400">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-2.5 text-slate-400 text-xs pointer-events-none"></i>
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-full bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold transition-colors">
+                    Search
+                </button>
+                <button type="button" onclick="toggleDesktopSearch()" class="p-2 text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </form>
         </div>
 
         <!-- Mobile Navigation Menu -->
@@ -712,6 +738,18 @@
                     `;
                 });
                 listContainer.innerHTML = html;
+            }
+        }
+
+        function toggleDesktopSearch() {
+            const bar = document.getElementById('desktopSearchBar');
+            if (!bar) return;
+            const isHidden = bar.classList.contains('hidden');
+            bar.classList.toggle('hidden', !isHidden);
+            bar.classList.toggle('lg:hidden', !isHidden);
+            bar.classList.toggle('2xl:hidden', true);
+            if (isHidden) {
+                document.getElementById('desktopSearchInput')?.focus();
             }
         }
     </script>

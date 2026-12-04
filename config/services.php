@@ -51,4 +51,9 @@ return [
         'measurement_id' => env('FIREBASE_MEASUREMENT_ID', 'G-DVNTJC1CRX'),
     ],
 
+    'razorpay' => [
+        'key' => env('RAZORPAY_KEY'),
+        'secret' => env('RAZORPAY_SECRET'),
+    ],
+
 ];
