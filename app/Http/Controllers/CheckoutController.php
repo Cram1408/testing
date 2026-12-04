@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\ProductVariant;
 use App\Services\CartService;
+use App\Support\ValidationRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -41,17 +42,20 @@ class CheckoutController extends Controller
             return redirect()->route('shop.index')->with('error', 'Your cart is empty.');
         }
 
-        $validated = $request->validate([
-            'customer_name' => 'required|string|max:100',
-            'customer_email' => 'required|email|max:100',
-            'customer_phone' => 'required|string|max:20',
-            'shipping_address' => 'required|string|max:255',
-            'city' => 'required|string|max:100',
-            'state' => 'required|string|max:100',
-            'postal_code' => 'required|string|max:10',
-            'payment_method' => 'required|in:cod,online_upi,card',
-            'notes' => 'nullable|string|max:500',
-        ]);
+        $validated = $request->validate(
+            array_merge(
+                ValidationRules::name('customer_name'),
+                [
+                    'customer_email'   => 'required|email|max:100',
+                    'shipping_address' => 'required|string|max:255',
+                    'payment_method'   => 'required|in:cod,online_upi,card',
+                    'notes'            => 'nullable|string|max:500',
+                ],
+                ValidationRules::phone('customer_phone', true),
+                ValidationRules::addressFields(true)
+            ),
+            ValidationRules::commonMessages('customer_name', 'customer_phone')
+        );
 
         $subtotal = $this->cartService->getSubtotal();
         $shipping = $this->cartService->getShippingFee();
@@ -62,8 +66,6 @@ class CheckoutController extends Controller
             $order = DB::transaction(function () use ($validated, $items, $subtotal, $shipping, $total) {
                 // Generate unique order number
                 $orderNumber = 'ORD-' . date('Ym') . '-' . strtoupper(Str::random(5));
-
-                $paymentStatus = ($validated['payment_method'] === 'cod') ? 'pending' : 'paid';
 
                 $order = Order::create([
                     'order_number' => $orderNumber,
@@ -80,7 +82,7 @@ class CheckoutController extends Controller
                     'discount_amount' => 0.00,
                     'total_amount' => $total,
                     'payment_method' => $validated['payment_method'],
-                    'payment_status' => $paymentStatus,
+                    'payment_status' => 'pending',
                     'order_status' => 'pending',
                     'notes' => $validated['notes'] ?? null,
                 ]);
@@ -111,7 +113,10 @@ class CheckoutController extends Controller
                 return $order;
             });
 
-            // Clear cart upon successful order placement
+            if ($order->payment_method !== 'cod') {
+                return redirect()->route('payment.checkout', $order->order_number);
+            }
+
             $this->cartService->clear();
 
             return redirect()->route('checkout.confirmation', $order->order_number)
@@ -126,5 +131,11 @@ class CheckoutController extends Controller
     {
         $order = Order::where('order_number', $orderNumber)->with(['items.product', 'items.variant'])->firstOrFail();
         return view('checkout.confirmation', compact('order'));
+    }
+
+    public function invoice($orderNumber)
+    {
+        $order = Order::where('order_number', $orderNumber)->with(['items.product', 'items.variant'])->firstOrFail();
+        return view('orders.invoice', compact('order'));
     }
 }

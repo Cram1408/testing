@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Swad Desi - Authentic Homemade Pickles & Royal Mukhwas')
+@section('title', 'AchaarG - Authentic Homemade Pickles & Royal Mukhwas')
 
 @section('content')
 <!-- Hero Section -->
@@ -57,7 +57,7 @@
                     </div>
                     <div class="flex items-center gap-2.5">
                         <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 text-sm">
-                            <i class="fa-solid fa-box-check"></i>
+                            <i class="fa-solid fa-jar"></i>
                         </div>
                         <span class="text-xs font-semibold leading-tight">Glass Jar Safety Sealed</span>
                     </div>
@@ -76,7 +76,7 @@
                     </div>
 
                     <!-- Floating Quality Card -->
-                    <div class="absolute -bottom-6 -left-6 bg-white/95 backdrop-blur-md p-4 rounded-2xl shadow-xl border border-amber-100 flex items-center gap-3">
+                    <div class="absolute bottom-3 left-3 sm:-bottom-6 sm:-left-6 bg-white/95 backdrop-blur-md p-3 sm:p-4 rounded-2xl shadow-xl border border-amber-100 flex items-center gap-3 max-w-[calc(100%-1.5rem)]">
                         <div class="w-12 h-12 rounded-xl bg-amber-600 text-white flex items-center justify-center text-xl shrink-0">
                             <i class="fa-solid fa-award"></i>
                         </div>
@@ -172,7 +172,7 @@
 
                     <!-- Image -->
                     <a href="{{ route('shop.show', $product->slug) }}" class="block w-full h-52 rounded-2xl overflow-hidden bg-amber-50 mb-4 relative">
-                        <img src="{{ asset($product->image ?? 'images/products/mango_pickle.png') }}" alt="{{ $product->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <img src="{{ asset($product->image ?? 'images/products/mango_pickle.png') }}" onerror="this.onerror=null;this.src='{{ asset('images/products/mango_pickle.png') }}';" alt="{{ $product->name }}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                     </a>
 
                     <!-- Title & Tagline -->
@@ -237,17 +237,17 @@
             
             <div class="lg:col-span-6 relative">
                 <div class="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-100">
-                    <img src="{{ asset('images/products/mango_pickle.png') }}" alt="Tradition of Indian Pickles" class="w-full h-[450px] object-cover">
+                    <img src="{{ asset('images/products/mango_pickle.png') }}" alt="Tradition of Indian Pickles" class="w-full h-[300px] sm:h-[450px] object-cover">
                 </div>
                 <!-- Mini floating story card -->
-                <div class="absolute -bottom-6 -right-6 bg-amber-900 text-amber-100 p-6 rounded-3xl shadow-2xl max-w-xs border border-amber-700">
+                <div class="absolute bottom-3 right-3 sm:-bottom-6 sm:-right-6 bg-amber-900 text-amber-100 p-4 sm:p-6 rounded-3xl shadow-2xl max-w-[230px] sm:max-w-xs border border-amber-700">
                     <div class="font-serif-heading text-3xl font-extrabold text-amber-300">30+ Days</div>
                     <p class="text-xs font-medium text-amber-200/80 mt-1">Sun-cured in glazed clay barnis to develop natural lactobacillus tang & rich depth.</p>
                 </div>
             </div>
 
             <div class="lg:col-span-6 space-y-6">
-                <span class="text-xs uppercase font-extrabold tracking-widest text-amber-800">The Swad Desi Story</span>
+                <span class="text-xs uppercase font-extrabold tracking-widest text-amber-800">The AchaarG Story</span>
                 <h2 class="font-serif-heading text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
                     Preserving Ancient Earthenware Recipes For Modern Homes
                 </h2>
@@ -255,7 +255,7 @@
                     Long before commercial factory pickles were made with synthetic vinegars and artificial colours, every Indian family cherished grandmother's earthen jars placed under the scorching summer sun on rooftop terraces.
                 </p>
                 <p class="text-sm text-slate-600 leading-relaxed">
-                    At Swad Desi, we honor that sacred culinary ritual. We source raw mangoes directly from local farms, cold-press fresh black mustard seeds for our oil, and grind whole cumin, fenugreek, and ajwain on traditional stone mills.
+                    At AchaarG, we honor that sacred culinary ritual. We source raw mangoes directly from local farms, cold-press fresh black mustard seeds for our oil, and grind whole cumin, fenugreek, and ajwain on traditional stone mills.
                 </p>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">

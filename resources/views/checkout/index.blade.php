@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Secure Checkout - Swad Desi')
+@section('title', 'Secure Checkout - AchaarG')
 
 @section('content')
 <div class="bg-amber-50/50 py-6 border-b border-amber-200/40">
@@ -33,6 +33,9 @@
                             <input type="text" name="customer_name" required 
                                 value="{{ old('customer_name', $user->name ?? '') }}" 
                                 placeholder="e.g. Aarav Sharma" 
+                                pattern="^[A-Za-z\s]+$"
+                                title="Only alphabetic characters and spaces allowed"
+                                oninput="this.value = this.value.replace(/[^A-Za-z\s]/g, '')"
                                 class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                             @error('customer_name') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
                         </div>
@@ -47,10 +50,15 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mobile Phone *</label>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mobile Phone (10 digits) *</label>
                             <input type="tel" name="customer_phone" required 
                                 value="{{ old('customer_phone', $user->phone ?? '') }}" 
-                                placeholder="e.g. +91 98765 43210" 
+                                placeholder="10-digit mobile number" 
+                                maxlength="10"
+                                inputmode="numeric"
+                                pattern="^[6-9]\d{9}$"
+                                title="Must be a valid 10-digit Indian mobile number"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"
                                 class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                             @error('customer_phone') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
                         </div>
@@ -69,6 +77,9 @@
                             <input type="text" name="city" required 
                                 value="{{ old('city', $user->city ?? '') }}" 
                                 placeholder="e.g. Mumbai" 
+                                pattern="^[A-Za-z\s]+$"
+                                title="Only alphabetic characters and spaces allowed"
+                                oninput="this.value = this.value.replace(/[^A-Za-z\s]/g, '')"
                                 class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                             @error('city') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
                         </div>
@@ -78,15 +89,23 @@
                             <input type="text" name="state" required 
                                 value="{{ old('state', $user->state ?? '') }}" 
                                 placeholder="e.g. Maharashtra" 
+                                pattern="^[A-Za-z\s]+$"
+                                title="Only alphabetic characters and spaces allowed"
+                                oninput="this.value = this.value.replace(/[^A-Za-z\s]/g, '')"
                                 class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                             @error('state') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
                         </div>
 
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">PIN Code / Postal Code *</label>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">PIN Code (6 digits) *</label>
                             <input type="text" name="postal_code" required 
                                 value="{{ old('postal_code', $user->postal_code ?? '') }}" 
                                 placeholder="e.g. 400053" 
+                                maxlength="6"
+                                inputmode="numeric"
+                                pattern="^\d{6}$"
+                                title="Must be exactly 6 digits"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
                                 class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                             @error('postal_code') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
                         </div>
@@ -107,51 +126,59 @@
                         <h3 class="font-serif-heading font-bold text-lg text-slate-900">Payment Option</h3>
                     </div>
 
+                    @php
+                        $enableOnline = \App\Services\SettingService::get('enable_online_upi', true);
+                        $enableCod = \App\Services\SettingService::get('enable_cod', true);
+                    @endphp
                     <div class="space-y-3">
-                        <!-- UPI / Online Gateway -->
-                        <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 bg-amber-50/40 border-amber-300">
-                            <input type="radio" name="payment_method" value="online_upi" checked class="mt-1 text-amber-700 focus:ring-amber-500">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-qrcode text-amber-700 text-sm"></i>
-                                        <span>Instant UPI / QR Code (Recommended)</span>
-                                    </span>
-                                    <span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Zero Extra Fee</span>
+                        @if($enableOnline)
+                            <!-- UPI / Online Gateway -->
+                            <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 bg-amber-50/40 border-amber-300">
+                                <input type="radio" name="payment_method" value="online_upi" checked class="mt-1 text-amber-700 focus:ring-amber-500">
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-qrcode text-amber-700 text-sm"></i>
+                                            <span>Instant UPI / QR Code (Recommended)</span>
+                                        </span>
+                                        <span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Zero Extra Fee</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 mt-1">Google Pay, PhonePe, Paytm, BHIM or any UPI App.</p>
                                 </div>
-                                <p class="text-[11px] text-slate-500 mt-1">Google Pay, PhonePe, Paytm, BHIM or any UPI App.</p>
-                            </div>
-                        </label>
+                            </label>
 
-                        <!-- Cards / NetBanking -->
-                        <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 border-slate-200 bg-white">
-                            <input type="radio" name="payment_method" value="card" class="mt-1 text-amber-700 focus:ring-amber-500">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-credit-card text-amber-700 text-sm"></i>
-                                        <span>Credit / Debit Card / Net Banking</span>
-                                    </span>
-                                    <span class="text-[10px] text-slate-400">Visa, Mastercard, RuPay</span>
+                            <!-- Cards / NetBanking -->
+                            <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 border-slate-200 bg-white">
+                                <input type="radio" name="payment_method" value="card" class="mt-1 text-amber-700 focus:ring-amber-500">
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-credit-card text-amber-700 text-sm"></i>
+                                            <span>Credit / Debit Card / Net Banking</span>
+                                        </span>
+                                        <span class="text-[10px] text-slate-400">Visa, Mastercard, RuPay</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 mt-1">Instant confirmation with 256-bit encrypted security.</p>
                                 </div>
-                                <p class="text-[11px] text-slate-500 mt-1">Instant confirmation with 256-bit encrypted security.</p>
-                            </div>
-                        </label>
+                            </label>
+                        @endif
 
-                        <!-- Cash on Delivery -->
-                        <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 border-slate-200 bg-white">
-                            <input type="radio" name="payment_method" value="cod" class="mt-1 text-amber-700 focus:ring-amber-500">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-hand-holding-dollar text-amber-700 text-sm"></i>
-                                        <span>Cash on Delivery (COD)</span>
-                                    </span>
-                                    <span class="text-[10px] text-amber-800 font-bold bg-amber-100 px-2 py-0.5 rounded-full">Pay upon delivery</span>
+                        @if($enableCod)
+                            <!-- Cash on Delivery -->
+                            <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 border-slate-200 bg-white">
+                                <input type="radio" name="payment_method" value="cod" {{ !$enableOnline ? 'checked' : '' }} class="mt-1 text-amber-700 focus:ring-amber-500">
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-hand-holding-dollar text-amber-700 text-sm"></i>
+                                            <span>Cash on Delivery (COD)</span>
+                                        </span>
+                                        <span class="text-[10px] text-amber-800 font-bold bg-amber-100 px-2 py-0.5 rounded-full">Pay upon delivery</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 mt-1">Hand over cash or scan delivery partner's QR at your door.</p>
                                 </div>
-                                <p class="text-[11px] text-slate-500 mt-1">Hand over cash or scan delivery partner's QR at your door.</p>
-                            </div>
-                        </label>
+                            </label>
+                        @endif
                     </div>
                 </div>
 

@@ -37,13 +37,7 @@ class CartController extends Controller
         $result = $this->cartService->add((int) $request->variant_id, (int) $quantity);
 
         if ($request->wantsJson() || $request->ajax()) {
-            return response()->json([
-                'success' => $result['success'],
-                'message' => $result['message'],
-                'cart_count' => $this->cartService->getCount(),
-                'cart_subtotal' => $this->cartService->getSubtotal(),
-                'cart_items' => array_values($this->cartService->getItems()),
-            ]);
+            return $this->cartJsonResponse($result['message'], $result['success']);
         }
 
         if (!$result['success']) {
@@ -63,16 +57,7 @@ class CartController extends Controller
         $result = $this->cartService->update((int) $request->variant_id, (int) $request->quantity);
 
         if ($request->wantsJson() || $request->ajax()) {
-            return response()->json([
-                'success' => $result['success'],
-                'message' => $result['message'],
-                'cart_count' => $this->cartService->getCount(),
-                'cart_subtotal' => $this->cartService->getSubtotal(),
-                'cart_total' => $this->cartService->getTotal(),
-                'shipping_fee' => $this->cartService->getShippingFee(),
-                'free_remaining' => $this->cartService->getFreeShippingRemaining(),
-                'cart_items' => array_values($this->cartService->getItems()),
-            ]);
+            return $this->cartJsonResponse($result['message'], $result['success']);
         }
 
         return redirect()->route('cart.index')->with('success', $result['message']);
@@ -83,14 +68,7 @@ class CartController extends Controller
         $result = $this->cartService->remove((int) $variantId);
 
         if ($request->wantsJson() || $request->ajax()) {
-            return response()->json([
-                'success' => true,
-                'message' => $result['message'],
-                'cart_count' => $this->cartService->getCount(),
-                'cart_subtotal' => $this->cartService->getSubtotal(),
-                'cart_total' => $this->cartService->getTotal(),
-                'cart_items' => array_values($this->cartService->getItems()),
-            ]);
+            return $this->cartJsonResponse($result['message'], true);
         }
 
         return redirect()->route('cart.index')->with('success', $result['message']);
@@ -112,6 +90,20 @@ class CartController extends Controller
             'total' => $this->cartService->getTotal(),
             'free_remaining' => $this->cartService->getFreeShippingRemaining(),
             'free_threshold' => CartService::FREE_SHIPPING_THRESHOLD,
+        ]);
+    }
+
+    private function cartJsonResponse(string $message, bool $success = true)
+    {
+        return response()->json([
+            'success' => $success,
+            'message' => $message,
+            'cart_count' => $this->cartService->getCount(),
+            'cart_subtotal' => $this->cartService->getSubtotal(),
+            'cart_total' => $this->cartService->getTotal(),
+            'shipping_fee' => $this->cartService->getShippingFee(),
+            'free_remaining' => $this->cartService->getFreeShippingRemaining(),
+            'cart_items' => array_values($this->cartService->getItems()),
         ]);
     }
 }

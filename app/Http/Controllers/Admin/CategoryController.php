@@ -22,30 +22,10 @@ class CategoryController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:100',
-            'slug' => 'nullable|string|max:100|unique:categories,slug',
-            'description' => 'nullable|string',
-            'image' => 'nullable|image|max:2048',
-            'sort_order' => 'nullable|integer',
-            'is_active' => 'nullable|boolean',
-        ]);
+        $validated = $this->validateCategory($request);
+        $imagePath = $request->hasFile('image') ? $request->file('image')->store('categories', 'public') : null;
 
-        $slug = !empty($validated['slug']) ? Str::slug($validated['slug']) : Str::slug($validated['name']);
-
-        $imagePath = null;
-        if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('categories', 'public');
-        }
-
-        Category::create([
-            'name' => $validated['name'],
-            'slug' => $slug,
-            'description' => $validated['description'] ?? null,
-            'image' => $imagePath,
-            'sort_order' => $validated['sort_order'] ?? 0,
-            'is_active' => $request->boolean('is_active', true),
-        ]);
+        Category::create($this->categoryAttributes($validated, $request, $imagePath));
 
         return redirect()->route('admin.categories.index')->with('success', 'Category created successfully.');
     }
@@ -57,30 +37,10 @@ class CategoryController extends Controller
 
     public function update(Request $request, Category $category)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:100',
-            'slug' => 'nullable|string|max:100|unique:categories,slug,' . $category->id,
-            'description' => 'nullable|string',
-            'image' => 'nullable|image|max:2048',
-            'sort_order' => 'nullable|integer',
-            'is_active' => 'nullable|boolean',
-        ]);
+        $validated = $this->validateCategory($request, $category->id);
+        $imagePath = $request->hasFile('image') ? $request->file('image')->store('categories', 'public') : $category->image;
 
-        $slug = !empty($validated['slug']) ? Str::slug($validated['slug']) : Str::slug($validated['name']);
-
-        $imagePath = $category->image;
-        if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('categories', 'public');
-        }
-
-        $category->update([
-            'name' => $validated['name'],
-            'slug' => $slug,
-            'description' => $validated['description'] ?? null,
-            'image' => $imagePath,
-            'sort_order' => $validated['sort_order'] ?? 0,
-            'is_active' => $request->boolean('is_active', true),
-        ]);
+        $category->update($this->categoryAttributes($validated, $request, $imagePath));
 
         return redirect()->route('admin.categories.index')->with('success', 'Category updated successfully.');
     }
@@ -93,5 +53,31 @@ class CategoryController extends Controller
 
         $category->delete();
         return redirect()->route('admin.categories.index')->with('success', 'Category deleted successfully.');
+    }
+
+    private function validateCategory(Request $request, ?int $ignoreId = null): array
+    {
+        $uniqueSlug = $ignoreId ? 'unique:categories,slug,' . $ignoreId : 'unique:categories,slug';
+
+        return $request->validate([
+            'name'        => 'required|string|max:100',
+            'slug'        => 'nullable|string|max:100|' . $uniqueSlug,
+            'description' => 'nullable|string',
+            'image'       => 'nullable|image|max:2048',
+            'sort_order'  => 'nullable|integer',
+            'is_active'   => 'nullable|boolean',
+        ]);
+    }
+
+    private function categoryAttributes(array $validated, Request $request, ?string $imagePath): array
+    {
+        return [
+            'name'        => $validated['name'],
+            'slug'        => !empty($validated['slug']) ? Str::slug($validated['slug']) : Str::slug($validated['name']),
+            'description' => $validated['description'] ?? null,
+            'image'       => $imagePath,
+            'sort_order'  => $validated['sort_order'] ?? 0,
+            'is_active'   => $request->boolean('is_active', true),
+        ];
     }
 }

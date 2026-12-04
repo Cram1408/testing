@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-[#FDFBF7]">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-[#FDFBF7] overflow-x-clip">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Swad Desi - Authentic Homemade Pickles & Royal Mukhwas')</title>
+    <title>@yield('title', 'AchaarG - Authentic Homemade Pickles & Royal Mukhwas')</title>
     <meta name="description" content="@yield('meta_description', 'Handcrafted traditional Indian pickles cured in cold-pressed mustard oil and royal artisanal mouth fresheners prepared with heirloom recipes.')">
 
     <!-- Fonts -->
@@ -63,6 +63,9 @@
     </script>
 
     <style>
+        html, body {
+            overflow-x: clip;
+        }
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
             background-color: #FDFBF7;
@@ -85,32 +88,78 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #B45309;
         }
+        /* Smooth Announcement Marquee */
+        @keyframes announcement-marquee {
+            0% {
+                transform: translateX(0);
+            }
+            100% {
+                transform: translateX(-50%);
+            }
+        }
+        .announcement-marquee-container {
+            -webkit-mask-image: linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
+            mask-image: linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
+        }
+        .announcement-marquee-track {
+            display: flex;
+            width: max-content;
+            animation: announcement-marquee 32s linear infinite;
+            will-change: transform;
+        }
+        .announcement-marquee-container:hover .announcement-marquee-track {
+            animation-play-state: paused;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .announcement-marquee-track {
+                animation: none;
+            }
+        }
     </style>
 
     @stack('styles')
 </head>
-<body class="flex flex-col min-h-screen text-slate-800 antialiased selection:bg-amber-500 selection:text-white">
+<body class="flex flex-col min-h-screen text-slate-800 antialiased overflow-x-clip selection:bg-amber-500 selection:text-white">
 
     <!-- Top Announcement Bar -->
-    <div class="bg-gradient-to-r from-amber-700 via-amber-800 to-amber-900 text-amber-100 text-xs py-2 px-4 shadow-sm border-b border-amber-600/30">
-        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-1 text-center sm:text-left">
-            <div class="flex items-center gap-2 font-medium">
-                <span class="inline-block px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] uppercase tracking-wider font-bold border border-amber-400/30">Dadi's Secret</span>
-                <span>Sun-Dried Pickles in Kachi Ghani Mustard Oil & Royal Digestive Mukhwas</span>
-            </div>
-            <div class="flex items-center gap-4 text-xs">
-                <span class="hidden md:inline-flex items-center gap-1.5"><i class="fa-solid fa-truck-fast text-amber-300"></i> Free Delivery above ₹499</span>
-                <span class="hidden md:inline-block text-amber-500/60">•</span>
-                <a href="{{ route('orders.track.index') }}" class="hover:text-amber-300 transition-colors flex items-center gap-1 underline underline-offset-2">
-                    <i class="fa-solid fa-map-location-dot"></i> Track Order
-                </a>
-                <span class="text-amber-500/60">•</span>
-                <a href="tel:+919876543210" class="hover:text-amber-300 transition-colors flex items-center gap-1 font-semibold">
-                    <i class="fa-solid fa-phone text-[10px]"></i> +91 98765 43210
-                </a>
-            </div>
+    @php
+        $announcementActive = \App\Services\SettingService::get('announcement_active', true);
+        $announcementBadge  = \App\Services\SettingService::get('announcement_badge', "Dadi's Secret");
+        $announcementText   = \App\Services\SettingService::get('announcement_text', "Sun-Dried Pickles in Kachi Ghani Mustard Oil & Royal Digestive Mukhwas");
+        $freeShippingMin    = \App\Services\SettingService::get('free_shipping_min', 499);
+        $supportPhone       = \App\Services\SettingService::get('support_phone', '+91 98765 43210');
+    @endphp
+    @if($announcementActive)
+    <div class="bg-gradient-to-r from-amber-700 via-amber-800 to-amber-900 text-amber-100 text-xs py-2 shadow-sm border-b border-amber-600/30 w-full overflow-hidden announcement-marquee-container">
+        <div class="announcement-marquee-track font-medium whitespace-nowrap">
+            @for ($copy = 0; $copy < 2; $copy++)
+                <div class="flex items-center shrink-0" @if($copy === 1) aria-hidden="true" @endif>
+                    @for ($i = 0; $i < 2; $i++)
+                        <div class="flex items-center gap-4 pr-10">
+                            <div class="flex items-center gap-2">
+                                @if(!empty($announcementBadge))
+                                    <span class="inline-block px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] uppercase tracking-wider font-bold border border-amber-400/30 shrink-0">{{ $announcementBadge }}</span>
+                                @endif
+                                <span>{{ $announcementText }}</span>
+                            </div>
+                            <span class="text-amber-500/60">•</span>
+                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-truck-fast text-amber-300"></i> Free Delivery above ₹{{ $freeShippingMin }}</span>
+                            <span class="text-amber-500/60">•</span>
+                            <a href="{{ route('orders.track.index') }}" class="hover:text-amber-300 transition-colors inline-flex items-center gap-1 underline underline-offset-2">
+                                <i class="fa-solid fa-map-location-dot"></i> Track Order
+                            </a>
+                            <span class="text-amber-500/60">•</span>
+                            <a href="tel:{{ preg_replace('/[^\d+]/', '', $supportPhone) }}" class="hover:text-amber-300 transition-colors inline-flex items-center gap-1 font-semibold">
+                                <i class="fa-solid fa-phone text-[10px]"></i> {{ $supportPhone }}
+                            </a>
+                            <span class="text-amber-400/70 pl-6">✦</span>
+                        </div>
+                    @endfor
+                </div>
+            @endfor
         </div>
     </div>
+    @endif
 
     <!-- Main Navigation Header -->
     <header class="sticky top-0 z-40 bg-[#FFFDF9]/95 backdrop-blur-md border-b border-amber-200/50 shadow-sm transition-all duration-200">
@@ -118,16 +167,16 @@
             <div class="flex items-center justify-between h-20 gap-4">
 
                 <!-- Logo & Brand -->
-                <div class="flex items-center gap-3">
-                    <a href="{{ route('home') }}" class="flex items-center gap-3 group">
-                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-800 flex items-center justify-center text-white shadow-md shadow-amber-800/20 group-hover:scale-105 transition-transform border border-amber-400/40">
-                            <i class="fa-solid fa-jar text-2xl text-amber-100"></i>
+                <div class="flex items-center gap-3 shrink-0">
+                    <a href="{{ route('home') }}" class="flex items-center gap-2.5 sm:gap-3 group">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-800 flex items-center justify-center text-white shadow-md shadow-amber-800/20 group-hover:scale-105 transition-transform border border-amber-400/40 shrink-0">
+                            <i class="fa-solid fa-jar text-xl sm:text-2xl text-amber-100"></i>
                         </div>
                         <div class="flex flex-col">
-                            <span class="font-serif-heading text-2xl font-bold tracking-tight text-amber-950 group-hover:text-amber-700 transition-colors leading-tight">
-                                Swad Desi
+                            <span class="font-serif-heading text-xl sm:text-2xl font-bold tracking-tight text-amber-950 group-hover:text-amber-700 transition-colors leading-tight">
+                                AchaarG
                             </span>
-                            <span class="text-[10px] tracking-widest uppercase font-semibold text-amber-700">
+                            <span class="text-[9px] sm:text-[10px] tracking-widest uppercase font-semibold text-amber-700 whitespace-nowrap">
                                 Pickles & Mukhwas
                             </span>
                         </div>
@@ -135,45 +184,49 @@
                 </div>
 
                 <!-- Desktop Nav Links -->
-                <nav class="hidden lg:flex items-center gap-1 text-sm font-semibold text-slate-700">
-                    <a href="{{ route('home') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('home') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                <nav class="hidden lg:flex items-center gap-0.5 xl:gap-1.5 text-xs xl:text-sm font-semibold text-slate-700 shrink-0">
+                    <a href="{{ route('home') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('home') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Home
                     </a>
-                    <a href="{{ route('shop.index') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('shop.index') && !request('category') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('shop.index') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('shop.index') && !request('category') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         All Products
                     </a>
-                    <a href="{{ route('shop.category', 'traditional-pickles') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'traditional-pickles' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
-                        Achar (Pickles)
+                    <a href="{{ route('shop.category', 'traditional-pickles') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'traditional-pickles' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                        <span class="block">Achar</span>
+                        <span class="block whitespace-nowrap">(Pickles)</span>
                     </a>
-                    <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'royal-mukhwas' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
-                        Royal Mukhwas
+                    <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'royal-mukhwas' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                        <span class="block">Mukhwas</span>
+                        <span class="block whitespace-nowrap">(Mouth Freshener)</span>
                     </a>
-                    <a href="{{ route('shop.category', 'sweet-pickles-murabba') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'sweet-pickles-murabba' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
-                        Chunda & Murabba
-                    </a>
-                    <a href="{{ route('about') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('about') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('about') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('about') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Our Heritage
                     </a>
-                    <a href="{{ route('contact') }}" class="px-3.5 py-2 rounded-lg hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('contact') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('contact') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('contact') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Contact
                     </a>
                 </nav>
 
                 <!-- Search & Actions -->
-                <div class="flex items-center gap-3">
-                    <!-- Search Input (Desktop) -->
-                    <form action="{{ route('shop.index') }}" method="GET" class="hidden md:flex relative items-center w-52 lg:w-64">
+                <div class="flex items-center gap-2 xl:gap-3 shrink-0">
+                    <!-- Search Input (Tablet & Extra-Wide Desktop) -->
+                    <form action="{{ route('shop.index') }}" method="GET" class="hidden md:flex lg:hidden 2xl:flex relative items-center w-44 2xl:w-56">
                         <input type="text" name="q" value="{{ request('q') }}" placeholder="Search achar, saunf..." 
-                            class="w-full bg-amber-50/70 border border-amber-200/80 rounded-full py-1.5 pl-9 pr-4 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 transition-all placeholder:text-slate-400">
-                        <i class="fa-solid fa-magnifying-glass absolute left-3 text-slate-400 text-xs"></i>
+                            class="w-full bg-[#FFFDF9] border border-amber-200 rounded-full py-1.5 pl-9 pr-4 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 transition-all placeholder:text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 text-slate-400 text-xs pointer-events-none"></i>
                     </form>
+                    <!-- Search Toggle Button (Laptop / Standard Desktop) -->
+                    <button type="button" onclick="toggleDesktopSearch()" aria-label="Search Products" title="Search Products"
+                        class="hidden lg:flex 2xl:hidden items-center justify-center w-10 h-10 rounded-xl border border-amber-200/60 bg-amber-50/40 text-slate-700 hover:text-amber-700 hover:bg-amber-50 transition-colors">
+                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                    </button>
 
                     <!-- Account / Auth Dropdown -->
                     <div class="relative group">
                         @auth
-                            <button class="flex items-center gap-2 p-2 rounded-xl hover:bg-amber-50 text-slate-700 transition-colors border border-amber-200/60 bg-amber-50/40">
-                                <div class="w-8 h-8 rounded-lg bg-amber-600 text-white font-bold flex items-center justify-center text-xs shadow-sm">
-                                    {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+                            <button class="flex items-center gap-2 p-1.5 sm:p-2 rounded-xl hover:bg-amber-50 text-slate-700 transition-colors border border-amber-200/60 bg-amber-50/40">
+                                <div class="w-8 h-8 rounded-lg overflow-hidden border border-amber-300 shadow-sm shrink-0 bg-amber-100 flex items-center justify-center">
+                                    <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}" class="w-full h-full object-cover" onerror="this.onerror=null; this.src='{{ asset('images/default-avatar.svg') }}'">
                                 </div>
                                 <span class="hidden sm:inline-block text-xs font-semibold text-slate-800 max-w-[90px] truncate">
                                     {{ auth()->user()->name }}
@@ -190,8 +243,11 @@
                                         <i class="fa-solid fa-screwdriver-wrench w-4 text-amber-600"></i> Admin Panel
                                     </a>
                                 @endif
-                                <a href="{{ route('customer.dashboard') }}" class="flex items-center gap-2 px-4 py-2 text-xs text-slate-700 hover:bg-amber-50">
-                                    <i class="fa-solid fa-box-open w-4 text-slate-500"></i> My Orders & Profile
+                                <a href="{{ route('customer.profile') }}" class="flex items-center gap-2 px-4 py-2 text-xs text-slate-700 hover:bg-amber-50 transition-colors">
+                                    <i class="fa-solid fa-user w-4 text-slate-500"></i> Profile
+                                </a>
+                                <a href="{{ route('customer.orders') }}" class="flex items-center gap-2 px-4 py-2 text-xs text-slate-700 hover:bg-amber-50 transition-colors">
+                                    <i class="fa-solid fa-box-open w-4 text-slate-500"></i> My Orders
                                 </a>
                                 <form action="{{ route('logout') }}" method="POST">
                                     @csrf
@@ -200,11 +256,13 @@
                                     </button>
                                 </form>
                             </div>
-                        @else
-                            <a href="{{ route('login') }}" class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:text-amber-700 hover:bg-amber-50 rounded-xl transition-colors border border-amber-200/60 bg-amber-50/40">
-                                <i class="fa-regular fa-user text-sm"></i>
-                                <span class="hidden sm:inline">Sign In</span>
-                            </a>
+                            @else
+                            <a href="{{ route('login') }}"
+                            aria-label="Sign In"
+                            title="Sign In"
+                            class="flex items-center justify-center w-10 h-10 text-slate-700 hover:text-amber-700 hover:bg-amber-50 rounded-xl transition-colors border border-amber-200/60 bg-amber-50/40">
+                            <i class="fa-regular fa-user text-lg"></i>
+                        </a>
                         @endauth
                     </div>
 
@@ -231,6 +289,23 @@
             </div>
         </div>
 
+        <!-- Expandable Desktop Search Bar (Laptop / Standard Desktop) -->
+        <div id="desktopSearchBar" class="hidden lg:hidden border-t border-amber-100 bg-[#FFFDF9] px-4 sm:px-6 lg:px-8 py-3 shadow-sm">
+            <form action="{{ route('shop.index') }}" method="GET" class="max-w-xl mx-auto relative flex items-center gap-2">
+                <div class="relative flex-1">
+                    <input id="desktopSearchInput" type="text" name="q" value="{{ request('q') }}" placeholder="Search pickles, mukhwas, spices..."
+                        class="w-full bg-white border border-amber-200 rounded-full py-2 pl-10 pr-4 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 placeholder:text-slate-400">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-2.5 text-slate-400 text-xs pointer-events-none"></i>
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-full bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold transition-colors">
+                    Search
+                </button>
+                <button type="button" onclick="toggleDesktopSearch()" class="p-2 text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </form>
+        </div>
+
         <!-- Mobile Navigation Menu -->
         <div id="mobileNavMenu" class="hidden lg:hidden border-t border-amber-100 bg-[#FFFDF9] px-4 pt-3 pb-5 space-y-2 shadow-lg">
             <form action="{{ route('shop.index') }}" method="GET" class="relative mb-3">
@@ -241,7 +316,7 @@
             <a href="{{ route('home') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold {{ request()->routeIs('home') ? 'bg-amber-100 text-amber-800' : 'text-slate-700 hover:bg-amber-50' }}">Home</a>
             <a href="{{ route('shop.index') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">All Products</a>
             <a href="{{ route('shop.category', 'traditional-pickles') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Achar (Pickles)</a>
-            <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Royal Mukhwas</a>
+            <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Mukhwas (Mouth Freshener)</a>
             <a href="{{ route('shop.category', 'sweet-pickles-murabba') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Chunda & Murabba</a>
             <a href="{{ route('about') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Our Heritage</a>
             <a href="{{ route('contact') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Contact Us</a>
@@ -405,12 +480,11 @@
                             <i class="fa-solid fa-jar text-xl"></i>
                         </div>
                         <span class="font-serif-heading text-2xl font-bold tracking-tight text-white">
-                            Swad Desi
+                            AchaarG
                         </span>
                     </div>
                     <p class="text-xs text-amber-200/70 leading-relaxed max-w-sm">
-                        Reviving authentic Indian culinary nostalgia. Our pickles are hand-cured under natural sunlight in earthenware barnis using cold-pressed kachi ghani mustard oil, while our royal mukhwas blends carry centuries-old post-meal digestive wisdom.
-                    </p>
+                        Reviving the authentic nostalgia of traditional Indian flavours. Our pickles are lovingly hand-cured under natural sunlight in traditional earthenware barnis using cold-pressed Kachi Ghani mustard oil. Our royal Mukhwas blends bring together aromatic ingredients and generations-old post-meal traditions.                    </p>
                     <div class="flex items-center gap-3 pt-2">
                         <span class="w-8 h-8 rounded-full bg-amber-950 flex items-center justify-center text-amber-400 hover:bg-amber-600 hover:text-white transition-colors cursor-pointer text-xs"><i class="fa-brands fa-instagram"></i></span>
                         <span class="w-8 h-8 rounded-full bg-amber-950 flex items-center justify-center text-amber-400 hover:bg-amber-600 hover:text-white transition-colors cursor-pointer text-xs"><i class="fa-brands fa-facebook-f"></i></span>
@@ -439,7 +513,7 @@
                         <li><a href="{{ route('cart.index') }}" class="hover:text-white transition-colors">Shopping Basket</a></li>
                         <li><a href="{{ route('about') }}" class="hover:text-white transition-colors">Our Recipe Heritage</a></li>
                         <li><a href="{{ route('contact') }}" class="hover:text-white transition-colors">Customer Support</a></li>
-                        <li><a href="{{ route('admin.login') }}" class="hover:text-amber-400 transition-colors text-amber-400/80"><i class="fa-solid fa-lock text-[10px] mr-1"></i> Admin Portal</a></li>
+                        <!-- <li><a href="{{ route('admin.login') }}" class="hover:text-amber-400 transition-colors text-amber-400/80"><i class="fa-solid fa-lock text-[10px] mr-1"></i> Admin Portal</a></li> -->
                     </ul>
                 </div>
 
@@ -470,7 +544,7 @@
 
             <!-- Footer Bottom -->
             <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-amber-300/60">
-                <p>© {{ date('Y') }} Swad Desi Indian Pickles & Mukhwas. All rights reserved.</p>
+                <p>© {{ date('Y') }} AchaarG. Indian Pickles & Mukhwas. All rights reserved.</p>
                 <div class="flex items-center gap-4">
                     <span>Safe & Secure Payments</span>
                     <span class="text-amber-400/70"><i class="fa-brands fa-cc-visa text-base"></i></span>
@@ -664,6 +738,18 @@
                     `;
                 });
                 listContainer.innerHTML = html;
+            }
+        }
+
+        function toggleDesktopSearch() {
+            const bar = document.getElementById('desktopSearchBar');
+            if (!bar) return;
+            const isHidden = bar.classList.contains('hidden');
+            bar.classList.toggle('hidden', !isHidden);
+            bar.classList.toggle('lg:hidden', !isHidden);
+            bar.classList.toggle('2xl:hidden', true);
+            if (isHidden) {
+                document.getElementById('desktopSearchInput')?.focus();
             }
         }
     </script>

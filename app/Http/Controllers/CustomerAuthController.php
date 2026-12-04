@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\ValidationRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -22,7 +23,7 @@ class CustomerAuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => 'required|email',
+            'email'    => 'required|email',
             'password' => 'required',
         ]);
 
@@ -31,11 +32,19 @@ class CustomerAuthController extends Controller
         if (Auth::attempt($credentials, $remember)) {
             $request->session()->regenerate();
 
+            if (Auth::user()->is_deactivated) {
+                Auth::logout();
+                return back()->withInput($request->only('email'))->withErrors([
+                    'email' => 'Your account has been deactivated. Please contact customer support.',
+                ]);
+            }
+
             if (Auth::user()->isAdmin()) {
                 return redirect()->intended(route('admin.dashboard'));
             }
 
-            return redirect()->intended(route('customer.dashboard'))->with('success', 'Welcome back, ' . Auth::user()->name . '!');
+            return redirect()->intended(route('customer.dashboard'))
+                ->with('success', 'Welcome back, ' . Auth::user()->name . '!');
         }
 
         return back()->withInput($request->only('email'))->withErrors([
@@ -53,33 +62,55 @@ class CustomerAuthController extends Controller
 
     public function register(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:100',
-            'email' => 'required|email|unique:users,email|max:100',
-            'password' => 'required|string|min:6|confirmed',
-            'phone' => 'nullable|string|max:20',
-            'address' => 'nullable|string|max:255',
-            'city' => 'nullable|string|max:100',
-            'state' => 'nullable|string|max:100',
-            'postal_code' => 'nullable|string|max:10',
-        ]);
+        $validated = $request->validate(
+            array_merge(
+                ValidationRules::name(),
+                [
+                    'email'    => 'required|email|unique:users,email|max:100',
+                    'password' => 'required|string|min:6|confirmed',
+                    'address'  => 'nullable|string|max:255',
+                ],
+                ValidationRules::phone('phone', true),
+                ValidationRules::addressFields(false),
+                ValidationRules::avatar()
+            ),
+            ValidationRules::commonMessages()
+        );
+
+        // Ensure the mobile number was OTP-verified in this session
+        $sessionKey = "otp_verified_registration_{$validated['phone']}";
+        if (! $request->session()->get($sessionKey)) {
+            return back()->withInput()->withErrors([
+                'phone' => 'Please verify your mobile number with OTP before creating an account.',
+            ]);
+        }
+
+        $avatarPath = null;
+        if ($request->hasFile('avatar')) {
+            $avatarPath = $request->file('avatar')->store('avatars', 'public');
+        }
 
         $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => 'customer',
-            'phone' => $validated['phone'] ?? null,
-            'address' => $validated['address'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'state' => $validated['state'] ?? null,
+            'name'        => $validated['name'],
+            'email'       => $validated['email'],
+            'password'    => Hash::make($validated['password']),
+            'role'        => 'customer',
+            'phone'       => $validated['phone'],
+            'avatar'      => $avatarPath,
+            'address'     => $validated['address'] ?? null,
+            'city'        => $validated['city'] ?? null,
+            'state'       => $validated['state'] ?? null,
             'postal_code' => $validated['postal_code'] ?? null,
         ]);
+
+        // Consume the session flag so it cannot be replayed
+        $request->session()->forget($sessionKey);
 
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('customer.dashboard')->with('success', 'Your account has been created successfully!');
+        return redirect()->route('customer.dashboard')
+            ->with('success', 'Your account has been created successfully!');
     }
 
     public function logout(Request $request)

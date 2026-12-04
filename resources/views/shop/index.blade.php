@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Browse Authentic Pickles & Mukhwas - Swad Desi')
+@section('title', 'Browse Authentic Pickles & Mukhwas - AchaarG')
 
 @section('content')
 <div class="bg-gradient-to-b from-[#FFFBEB]/40 to-[#FDFBF7] py-8 border-b border-amber-200/40">
@@ -19,10 +19,10 @@
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
                 <h1 class="font-serif-heading text-3xl sm:text-4xl font-extrabold text-slate-900">
-                    {{ $currentCategory ? $currentCategory->name : 'All Handcrafted Pickles & Mukhwas' }}
+                    {{ $currentCategory ? $currentCategory->name : 'Explore Our Handcrafted Pickles & Mukhwas' }}
                 </h1>
                 <p class="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl">
-                    {{ $currentCategory ? $currentCategory->description : 'Explore small-batch pickles made with raw ingredients and cold-pressed oil, alongside aromatic digestive mouth fresheners.' }}
+                    {{ $currentCategory ? $currentCategory->description : 'Explore our small-batch pickles, crafted with raw ingredients and cold-pressed oil, alongside our aromatic digestive mouth fresheners.' }}
                 </p>
             </div>
             <div class="text-xs font-semibold text-slate-500">
@@ -146,7 +146,7 @@
 
                             <!-- Image -->
                             <a href="{{ route('shop.show', $product->slug) }}" class="block w-full h-52 rounded-2xl overflow-hidden bg-amber-50 mb-4 relative">
-                                <img src="{{ asset($product->image ?? 'images/products/mango_pickle.png') }}" alt="{{ $product->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                                <img src="{{ asset($product->image ?? 'images/products/mango_pickle.png') }}" onerror="this.onerror=null;this.src='{{ asset('images/products/mango_pickle.png') }}';" alt="{{ $product->name }}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                             </a>
 
                             <!-- Title & Tagline -->
