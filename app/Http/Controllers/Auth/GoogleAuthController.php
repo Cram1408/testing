@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
+use Kreait\Firebase\JWT\Error\IdTokenVerificationFailed;
+use Kreait\Firebase\JWT\IdTokenVerifier;
 
 class GoogleAuthController extends Controller
 {
@@ -80,21 +82,58 @@ class GoogleAuthController extends Controller
      */
     public function handleFirebaseLogin(Request $request)
     {
+        // BUG-001 fix: never trust email/uid from the client. The Firebase
+        // ID token is now required and verified (signature, audience,
+        // issuer, expiry) against Google's public keys before any
+        // identity is accepted. Identity comes only from the verified
+        // token's claims.
         $validated = $request->validate([
             'email'    => 'required|email|max:100',
             'name'     => 'nullable|string|max:100',
             'uid'      => 'required|string|max:128',
             'avatar'   => 'nullable|string',
-            'id_token' => 'nullable|string',
+            'id_token' => 'required|string',
         ]);
 
-        $name = trim($validated['name'] ?? '') ?: explode('@', $validated['email'])[0];
-        $uid = $validated['uid'];
-        $avatar = $validated['avatar'] ?: ('https://ui-avatars.com/api/?name=' . urlencode($name) . '&background=B45309&color=fff');
+        $projectId = config('services.firebase.project_id');
+
+        if (! $projectId) {
+            Log::error('Firebase login attempted without FIREBASE_PROJECT_ID configured.');
+
+            return response()->json(['success' => false, 'message' => 'Google sign-in is not configured.'], 500);
+        }
+
+        try {
+            $verifiedToken = IdTokenVerifier::createWithProjectId($projectId)
+                ->verifyIdToken($validated['id_token']);
+        } catch (IdTokenVerificationFailed $e) {
+            Log::warning('Firebase ID token verification failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'Invalid Google sign-in. Please try again.'], 401);
+        }
+
+        $claims = $verifiedToken->claims();
+
+        // The client-supplied email/uid must match the verified token exactly.
+        // A mismatch means the request mixed a real token with someone else's identity.
+        if ($claims->get('sub') !== $validated['uid']
+            || strtolower((string) $claims->get('email')) !== strtolower($validated['email'])
+            || $claims->get('email_verified') !== true) {
+            Log::warning('Firebase ID token identity mismatch for email: ' . $validated['email']);
+
+            return response()->json(['success' => false, 'message' => 'Invalid Google sign-in. Please try again.'], 401);
+        }
+
+        $uid = $claims->get('sub');
+        $email = $claims->get('email');
+        $name = trim((string) ($claims->get('name') ?? $validated['name'] ?? '')) ?: explode('@', $email)[0];
+        // BUG-031 fix: use ?? so an omitted avatar key no longer crashes.
+        $avatar = $claims->get('picture') ?? $validated['avatar'] ?? null;
+        $avatar = $avatar ?: ('https://ui-avatars.com/api/?name=' . urlencode($name) . '&background=B45309&color=fff');
 
         // Look up existing user by Google ID or email
         $user = User::where('google_id', $uid)
-            ->orWhere('email', $validated['email'])
+            ->orWhere('email', $email)
             ->first();
 
         if ($user) {
@@ -106,7 +145,7 @@ class GoogleAuthController extends Controller
         } else {
             $user = User::create([
                 'name'              => $name,
-                'email'             => $validated['email'],
+                'email'             => $email,
                 'google_id'         => $uid,
                 'avatar'            => $avatar,
                 'role'              => 'customer',
