@@ -80,6 +80,12 @@
             </div>
 
             <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Payment Override Reason</label>
+                <input type="text" name="payment_override_reason" value="{{ old('payment_override_reason') }}" maxlength="500" placeholder="Required to manually mark an online order paid/refunded (Super Admin only) or any order refunded" class="w-full bg-amber-50/40 border border-amber-200/80 rounded-xl p-3 text-xs focus:ring-2 focus:ring-amber-500 text-slate-900">
+                <p class="text-[10px] text-amber-800/60 mt-1">Online payments are normally confirmed by the gateway. COD cash collection needs no override.</p>
+            </div>
+
+            <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Admin Fulfillment & Return / Refund Notes</label>
                 <textarea name="notes" rows="2" placeholder="Add optional dispatch notes, cancellation reason, or refund reference details..." class="w-full bg-amber-50/40 border border-amber-200/80 rounded-xl p-3 text-xs focus:ring-2 focus:ring-amber-500 text-slate-900">{{ old('notes', $order->notes) }}</textarea>
             </div>
@@ -111,7 +117,7 @@
             @foreach($order->items as $item)
                 <div class="py-3 first:pt-0 flex items-center justify-between gap-4">
                     <div class="flex items-center gap-3">
-                        <img src="{{ asset($item->image ?? 'images/products/mango_pickle.png') }}" class="w-12 h-12 rounded-xl object-cover border border-amber-200 bg-amber-50">
+                        <img src="{{ $item->display_image }}" class="w-12 h-12 rounded-xl object-cover border border-amber-200 bg-amber-50">
                         <div>
                             <h5 class="text-xs font-bold text-slate-900">{{ $item->product_name }}</h5>
                             <span class="text-[11px] font-semibold text-amber-800">{{ $item->variant_weight }}</span>

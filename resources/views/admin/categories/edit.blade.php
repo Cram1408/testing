@@ -35,7 +35,7 @@
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Category Image</label>
             @if($category->image)
                 <div class="mb-2 flex items-center gap-3">
-                    <img src="{{ asset($category->image) }}" class="w-16 h-16 rounded-xl object-cover border border-amber-200 bg-amber-50">
+                    <img src="{{ $category->display_image }}" class="w-16 h-16 rounded-xl object-cover border border-amber-200 bg-amber-50">
                     <span class="text-[11px] text-amber-800/70 font-semibold">Current Image</span>
                 </div>
             @endif

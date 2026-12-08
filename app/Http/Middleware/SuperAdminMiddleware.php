@@ -23,7 +23,17 @@ class SuperAdminMiddleware
         }
 
         if (!auth()->user()->isSuperAdmin()) {
-            return redirect()->route('admin.dashboard')->with('error', 'Access denied. Super Administrator privileges are required to access this module.');
+            // BUG-054: settings/admin management are Super-Admin-only
+            // (not assignable modules). Redirect to a permitted module
+            // instead of assuming dashboard access.
+            $landing = \App\Services\AdminRoleService::landingRoute(auth()->user());
+            $message = 'Access denied. Super Administrator privileges are required to access this module.';
+
+            if ($landing) {
+                return redirect()->route($landing)->with('error', $message);
+            }
+
+            abort(403, $message);
         }
 
         return $next($request);

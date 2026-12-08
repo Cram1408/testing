@@ -64,7 +64,7 @@
                     @foreach($items as $item)
                         <div class="py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                             <div class="flex items-center gap-4 min-w-0">
-                                <img src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}" class="w-20 h-20 rounded-2xl object-cover border border-amber-100 bg-amber-50 shrink-0">
+                                <img src="{{ $item['image_url'] ?? \App\Support\ImageUrl::resolve($item['image'] ?? null) }}" alt="{{ $item['name'] }}" class="w-20 h-20 rounded-2xl object-cover border border-amber-100 bg-amber-50 shrink-0">
                                 <div class="truncate">
                                     <h4 class="font-bold text-sm text-slate-900 truncate">
                                         <a href="{{ route('shop.show', $item['slug']) }}" class="hover:text-amber-800 transition-colors">{{ $item['name'] }}</a>

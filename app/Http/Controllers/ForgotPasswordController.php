@@ -62,6 +62,13 @@ class ForgotPasswordController extends Controller
             ]);
         }
 
+        // BUG-036: a deactivated account cannot reset its way back in.
+        if ($user->is_deactivated) {
+            return back()->withInput()->withErrors([
+                'phone' => 'This account has been deactivated. Please contact support.',
+            ]);
+        }
+
         // Update password and clear session OTP flag
         $user->update([
             'password' => Hash::make($validated['password']),
@@ -128,6 +135,11 @@ class ForgotPasswordController extends Controller
         $record = DB::table('password_reset_tokens')->where('email', $request->email)->first();
         if (! $record || ! Hash::check($request->token, $record->token)) {
             return back()->withErrors(['email' => 'This password reset link is invalid or has expired. Please request a new one.']);
+        }
+
+        // BUG-036: a deactivated account cannot reset its way back in.
+        if ($user->is_deactivated) {
+            return back()->withErrors(['email' => 'This account has been deactivated. Please contact support.']);
         }
 
         // Check token expiration (60 minutes default)

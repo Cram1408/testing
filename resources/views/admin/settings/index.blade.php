@@ -203,13 +203,12 @@
                                     @endif
                                 </div>
 
-                                <form method="POST" action="{{ route('admin.settings.coupon.remove', $cpn['code']) }}" onsubmit="return confirm('Remove coupon {{ $cpn['code'] }}?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="p-2 text-amber-400 hover:text-rose-600 transition-colors" title="Delete Coupon">
-                                        <i class="fa-solid fa-trash-can text-xs"></i>
-                                    </button>
-                                </form>
+                                {{-- BUG-055: remove forms live after the settings
+                                     form (nested forms are dropped by browsers);
+                                     this button submits its own via form=. --}}
+                                <button type="submit" form="coupon-remove-{{ $loop->index }}" class="p-2 text-amber-400 hover:text-rose-600 transition-colors" title="Delete Coupon">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
                             </div>
                         @endforeach
                     </div>
@@ -247,5 +246,13 @@
             </button>
         </div>
     </form>
+
+    {{-- BUG-055: coupon-remove forms outside the settings form. --}}
+    @foreach($settings['coupons'] ?? [] as $cpn)
+        <form id="coupon-remove-{{ $loop->index }}" method="POST" action="{{ route('admin.settings.coupon.remove', $cpn['code']) }}" onsubmit="return confirm('Remove this coupon?');" class="hidden">
+            @csrf
+            @method('DELETE')
+        </form>
+    @endforeach
 </div>
 @endsection

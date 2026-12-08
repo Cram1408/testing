@@ -10,16 +10,22 @@ class InventoryController extends Controller
 {
     public function index(Request $request)
     {
+        // BUG-062: array filter/search input is a clean 422.
+        $validated = $request->validate([
+            'q'      => 'nullable|string|max:100',
+            'filter' => 'nullable|in:low,out,all',
+        ]);
+
         $query = ProductVariant::with(['product.category']);
 
-        if ($request->get('filter') === 'low') {
+        if (($validated['filter'] ?? null) === 'low') {
             $query->where('stock_quantity', '<=', 25)->where('stock_quantity', '>', 0);
-        } elseif ($request->get('filter') === 'out') {
+        } elseif (($validated['filter'] ?? null) === 'out') {
             $query->where('stock_quantity', '<=', 0);
         }
 
-        if ($request->filled('q')) {
-            $search = $request->get('q');
+        if (! empty($validated['q'])) {
+            $search = addcslashes($validated['q'], '%_\\');
             $query->where(function ($q) use ($search) {
                 $q->where('sku', 'like', "%{$search}%")
                   ->orWhere('weight_value', 'like', "%{$search}%")
@@ -40,16 +46,19 @@ class InventoryController extends Controller
         return view('admin.inventory.index', compact('variants', 'stats'));
     }
 
-    public function update(Request $request, ProductVariant $variant)
+    public function update(Request $request, $variant)
     {
-        $request->validate([
-            'stock_quantity' => 'required|integer|min:0',
+        // BUG-072: resolved after authorisation middleware.
+        $variant = ProductVariant::findOrFail($variant);
+
+        $validated = $request->validate([
+            'stock_quantity' => 'required|integer|min:0|max:1000000',
         ]);
 
         $variant->update([
-            'stock_quantity' => $request->stock_quantity,
+            'stock_quantity' => $validated['stock_quantity'],
         ]);
 
-        return back()->with('success', "Stock updated for {$variant->product->name} ({$variant->weight_value}) to {$request->stock_quantity} units.");
+        return back()->with('success', "Stock updated for {$variant->product->name} ({$variant->weight_value}) to {$validated['stock_quantity']} units.");
     }
 }

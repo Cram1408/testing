@@ -174,13 +174,13 @@
                 </a>
             @endif
 
-            @if(auth()->user()->isSuperAdmin() || auth()->user()->hasPermission('admins') || auth()->user()->hasPermission('settings'))
+            @if(auth()->user()->isSuperAdmin())
                 <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400 px-3 mt-6 mb-2 flex items-center gap-1.5">
                     <i class="fa-solid fa-crown text-[9px] text-amber-400"></i>
                     <span>Super Admin Controls</span>
                 </div>
 
-                @if(auth()->user()->isSuperAdmin() || auth()->user()->hasPermission('admins'))
+                @if(auth()->user()->isSuperAdmin())
                     <a href="{{ route('admin.admins.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ request()->routeIs('admin.admins.*') ? 'bg-gradient-to-r from-amber-600 to-amber-700 text-white shadow-md shadow-amber-950/40 font-bold' : 'text-amber-200/75 hover:text-white hover:bg-amber-900/30' }}">
                         <i class="fa-solid fa-user-shield w-4 text-sm text-amber-400"></i>
                         <span>Admin Staff Accounts</span>
@@ -192,7 +192,7 @@
                     </a>
                 @endif
 
-                @if(auth()->user()->isSuperAdmin() || auth()->user()->hasPermission('settings'))
+                @if(auth()->user()->isSuperAdmin())
                     <a href="{{ route('admin.settings.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ request()->routeIs('admin.settings.*') ? 'bg-gradient-to-r from-amber-600 to-amber-700 text-white shadow-md shadow-amber-950/40 font-bold' : 'text-amber-200/75 hover:text-white hover:bg-amber-900/30' }}">
                         <i class="fa-solid fa-sliders w-4 text-sm text-amber-400"></i>
                         <span>Website Settings</span>

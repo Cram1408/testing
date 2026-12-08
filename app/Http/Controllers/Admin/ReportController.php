@@ -14,7 +14,21 @@ class ReportController extends Controller
 {
     public function index(Request $request)
     {
-        $period = $request->get('period', 'month');
+        // BUG-062: invalid/array dates and unknown periods are a
+        // clean 422, not a 500 or a silently reversed range.
+        $validated = $request->validate([
+            'period'     => 'nullable|in:today,yesterday,week,month,year,custom',
+            'start_date' => 'nullable|date',
+            'end_date'   => 'nullable|date',
+        ]);
+        if (! empty($validated['start_date']) && ! empty($validated['end_date'])
+            && Carbon::parse($validated['start_date'])->gt(Carbon::parse($validated['end_date']))) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'end_date' => 'End date must be on or after the start date.',
+            ]);
+        }
+
+        $period = $validated['period'] ?? 'month';
         $now = Carbon::now();
 
         // Calculate start and end date based on selected period
@@ -40,8 +54,8 @@ class ReportController extends Controller
                 $periodLabel = 'Year to Date (' . $now->year . ')';
                 break;
             case 'custom':
-                $startDate = $request->filled('start_date') ? Carbon::parse($request->get('start_date'))->startOfDay() : $now->copy()->startOfMonth();
-                $endDate = $request->filled('end_date') ? Carbon::parse($request->get('end_date'))->endOfDay() : $now->copy()->endOfDay();
+                $startDate = ! empty($validated['start_date']) ? Carbon::parse($validated['start_date'])->startOfDay() : $now->copy()->startOfMonth();
+                $endDate = ! empty($validated['end_date']) ? Carbon::parse($validated['end_date'])->endOfDay() : $now->copy()->endOfDay();
                 $periodLabel = $startDate->format('d M, Y') . ' to ' . $endDate->format('d M, Y');
                 break;
             case 'month':

@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class AdminRoleService
 {
@@ -46,16 +48,6 @@ class AdminRoleService
                 'description' => 'Generate daily, weekly, and monthly revenue, order volume, and top products reports.',
                 'icon'        => 'fa-chart-line',
             ],
-            'settings' => [
-                'name'        => 'Website Settings',
-                'description' => 'Configure store details, delivery charges, announcement bar, payment modes, and coupons.',
-                'icon'        => 'fa-sliders',
-            ],
-            'admins' => [
-                'name'        => 'Admin & Role Management',
-                'description' => 'Create and deactivate admin staff accounts and configure granular permission matrices.',
-                'icon'        => 'fa-user-shield',
-            ],
         ];
     }
 
@@ -69,7 +61,7 @@ class AdminRoleService
                 'title'       => 'Super Administrator',
                 'description' => 'Unrestricted full access across all store systems, settings, and staff credentials.',
                 'badge'       => 'bg-amber-600 text-white',
-                'modules'     => ['dashboard', 'products', 'inventory', 'orders', 'customers', 'reports', 'settings', 'admins'],
+                'modules'     => ['dashboard', 'products', 'inventory', 'orders', 'customers', 'reports'],
             ],
             'store_manager' => [
                 'title'       => 'Store Manager',
@@ -100,35 +92,73 @@ class AdminRoleService
 
     /**
      * Check if an admin has permission for a specific module.
+     *
+     * BUG-036/044/052/054: deactivated accounts have no permissions,
+     * corrupt permission state grants nothing, and only modules in the
+     * catalogue above can ever be granted (settings/admin management
+     * remain Super-Admin-only and are not assignable modules).
      */
     public static function hasPermission(User $user, string $module): bool
     {
-        // Super Admin always has full access to every module
-        if ($user->isSuperAdmin()) {
-            return true;
-        }
-
-        // Must be at least an administrator
-        if (!$user->isAdmin()) {
+        if (! $user->isAdmin() || self::isDeactivated($user->id)) {
             return false;
         }
 
-        $permissions = self::getPermissionsForUser($user->id);
-        return in_array($module, $permissions, true);
+        if ($user->isSuperAdmin()) {
+            return array_key_exists($module, self::getModules());
+        }
+
+        return in_array($module, self::getPermissionsForUser($user->id), true);
     }
 
     /**
      * Get list of permitted modules for a given user ID.
+     *
+     * BUG-054: no permission record means no modules — dashboard
+     * metrics are no longer granted by default.
      */
     public static function getPermissionsForUser(int $userId): array
     {
         $allData = self::readJson(self::$permissionsFile);
-        if (isset($allData[$userId]['modules']) && is_array($allData[$userId]['modules'])) {
-            return $allData[$userId]['modules'];
+        if ($allData === null) {
+            return []; // Corrupt state: fail closed (BUG-052).
         }
 
-        // Default: general dashboard only
-        return ['dashboard'];
+        $modules = $allData[$userId]['modules'] ?? null;
+        if (! is_array($modules)) {
+            return [];
+        }
+
+        return array_values(array_intersect($modules, array_keys(self::getModules())));
+    }
+
+    /**
+     * First admin page this user is allowed to open, for post-login and
+     * permission-denied redirects (BUG-054: avoids redirecting an admin
+     * without dashboard permission back to the dashboard in a loop).
+     */
+    public static function landingRoute(User $user): ?string
+    {
+        if ($user->isSuperAdmin() && ! self::isDeactivated($user->id)) {
+            return 'admin.dashboard';
+        }
+
+        $routes = [
+            'dashboard' => 'admin.dashboard',
+            'products'  => 'admin.products.index',
+            'inventory' => 'admin.inventory.index',
+            'orders'    => 'admin.orders.index',
+            'customers' => 'admin.customers.index',
+            'reports'   => 'admin.reports.index',
+        ];
+
+        foreach ($routes as $module => $route) {
+            if (self::hasPermission($user, $module)) {
+                return $route;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -141,22 +171,32 @@ class AdminRoleService
         }
 
         $allData = self::readJson(self::$permissionsFile);
-        if (!empty($allData[$user->id]['role_title'])) {
-            return $allData[$user->id]['role_title'];
-        }
+        $title = is_array($allData) ? ($allData[$user->id]['role_title'] ?? null) : null;
 
-        return 'Store Administrator';
+        return is_string($title) && $title !== '' ? $title : 'Store Administrator';
     }
 
     /**
      * Save/update permissions and role title for an administrator.
+     *
+     * BUG-062: only catalogue modules are stored, whatever was posted.
+     * BUG-052: refuses to overwrite a corrupt state file.
      */
     public static function setPermissions(int $userId, array $modules, string $roleTitle = 'Store Administrator'): void
     {
         $allData = self::readJson(self::$permissionsFile);
+        if ($allData === null) {
+            throw new RuntimeException('Admin permission state is corrupt; refusing to overwrite it. Restore storage/app/' . self::$permissionsFile . ' from backup.');
+        }
+
+        $modules = array_values(array_intersect(
+            array_filter($modules, 'is_string'),
+            array_keys(self::getModules())
+        ));
+
         $allData[$userId] = [
             'role_title' => $roleTitle,
-            'modules'    => array_values(array_unique($modules)),
+            'modules'    => $modules,
             'updated_at' => now()->toIso8601String(),
         ];
 
@@ -165,11 +205,19 @@ class AdminRoleService
 
     /**
      * Check if a user account is currently deactivated.
+     *
+     * BUG-052: corrupt deactivation state fails closed — every account
+     * is treated as deactivated until the file is restored, rather
+     * than silently reactivating suspended accounts.
      */
     public static function isDeactivated(int $userId): bool
     {
         $deactivated = self::readJson(self::$deactivatedFile);
-        return !empty($deactivated[$userId]);
+        if ($deactivated === null) {
+            return true;
+        }
+
+        return ! empty($deactivated[$userId]);
     }
 
     /**
@@ -178,6 +226,10 @@ class AdminRoleService
     public static function deactivate(int $userId, string $reason = 'Account suspended by administrator.'): void
     {
         $deactivated = self::readJson(self::$deactivatedFile);
+        if ($deactivated === null) {
+            throw new RuntimeException('Deactivated-users state is corrupt; refusing to overwrite it. Restore storage/app/' . self::$deactivatedFile . ' from backup.');
+        }
+
         $deactivated[$userId] = [
             'reason'         => $reason,
             'deactivated_at' => now()->toIso8601String(),
@@ -193,6 +245,10 @@ class AdminRoleService
     public static function activate(int $userId): void
     {
         $deactivated = self::readJson(self::$deactivatedFile);
+        if ($deactivated === null) {
+            throw new RuntimeException('Deactivated-users state is corrupt; refusing to overwrite it. Restore storage/app/' . self::$deactivatedFile . ' from backup.');
+        }
+
         if (isset($deactivated[$userId])) {
             unset($deactivated[$userId]);
             self::writeJson(self::$deactivatedFile, $deactivated);
@@ -200,30 +256,56 @@ class AdminRoleService
     }
 
     /**
-     * Read JSON file helper from storage.
+     * Read a JSON state file.
+     *
+     * Returns [] when the file does not exist yet, the decoded array
+     * when it is valid, and null when it exists but is corrupt
+     * (unparseable, or not a JSON object) so callers can fail closed
+     * instead of silently falling back to empty/default state (BUG-052).
      */
-    protected static function readJson(string $filename): array
+    protected static function readJson(string $filename): ?array
     {
         $path = storage_path('app/' . $filename);
-        if (!File::exists($path)) {
+        if (! File::exists($path)) {
             return [];
         }
 
-        $content = File::get($path);
-        return json_decode($content, true) ?: [];
+        $decoded = json_decode(File::get($path), true);
+        if (! is_array($decoded) || ( $decoded !== [] && array_is_list($decoded) )) {
+            Log::error("Corrupt admin state file: {$filename}. Failing closed until it is restored from backup.");
+
+            return null;
+        }
+
+        return $decoded;
     }
 
     /**
-     * Write JSON file helper to storage.
+     * Write a JSON state file atomically under an exclusive lock, so a
+     * crash or concurrent write cannot leave truncated JSON behind
+     * (BUG-052).
      */
     protected static function writeJson(string $filename, array $data): void
     {
         $dir = storage_path('app');
-        if (!File::isDirectory($dir)) {
+        if (! File::isDirectory($dir)) {
             File::makeDirectory($dir, 0755, true);
         }
 
-        File::put($dir . '/' . $filename, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        $lock = fopen($dir . '/' . $filename . '.lock', 'c');
+        try {
+            if ($lock) {
+                flock($lock, LOCK_EX);
+            }
+
+            $tmp = $dir . '/' . $filename . '.tmp-' . bin2hex(random_bytes(6));
+            File::put($tmp, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+            rename($tmp, $dir . '/' . $filename);
+        } finally {
+            if ($lock) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
     }
 }
-

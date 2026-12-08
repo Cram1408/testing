@@ -22,6 +22,11 @@ class Category extends Model
         'is_active' => 'boolean',
     ];
 
+    public function getDisplayImageAttribute()
+    {
+        return \App\Support\ImageUrl::resolve($this->image);
+    }
+
     public function products()
     {
         return $this->hasMany(Product::class);

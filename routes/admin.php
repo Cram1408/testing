@@ -16,7 +16,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::middleware('admin')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-        Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/', [DashboardController::class, 'index'])->middleware('admin.permission:dashboard')->name('dashboard');
 
         Route::middleware('admin.permission:products')->group(function () {
             Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');

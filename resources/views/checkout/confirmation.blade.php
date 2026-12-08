@@ -60,7 +60,7 @@
             @foreach($order->items as $item)
                 <div class="py-4 first:pt-0 flex items-center justify-between gap-4">
                     <div class="flex items-center gap-4">
-                        <img src="{{ asset($item->image ?? 'images/products/mango_pickle.png') }}" alt="{{ $item->product_name }}" class="w-14 h-14 rounded-xl object-cover border border-amber-100 bg-amber-50">
+                        <img src="{{ $item->display_image }}" alt="{{ $item->product_name }}" class="w-14 h-14 rounded-xl object-cover border border-amber-100 bg-amber-50">
                         <div>
                             <h4 class="font-bold text-xs sm:text-sm text-slate-900">{{ $item->product_name }}</h4>
                             <span class="text-xs font-semibold text-amber-800">{{ $item->variant_weight }}</span>

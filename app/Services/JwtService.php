@@ -176,6 +176,14 @@ class JwtService
 
         // Find associated user
         $user = User::find($payload->sub);
+        // BUG-036: deactivation revokes existing access/refresh tokens.
+        if ($user && AdminRoleService::isDeactivated($user->id)) {
+            return [
+                'valid' => false,
+                'error' => 'This account has been deactivated.',
+                'code'  => 'account_deactivated',
+            ];
+        }
         if (! $user) {
             return [
                 'valid' => false,

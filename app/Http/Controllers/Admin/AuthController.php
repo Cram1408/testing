@@ -10,8 +10,11 @@ class AuthController extends Controller
 {
     public function showLogin()
     {
-        if (Auth::check() && Auth::user()->isAdmin()) {
-            return redirect()->route('admin.dashboard');
+        if (Auth::check() && Auth::user()->isAdmin() && ! Auth::user()->is_deactivated) {
+            $landing = \App\Services\AdminRoleService::landingRoute(Auth::user());
+            if ($landing) {
+                return redirect()->route($landing);
+            }
         }
         return view('admin.auth.login');
     }
@@ -42,8 +45,16 @@ class AuthController extends Controller
                 ]);
             }
 
+            $landing = \App\Services\AdminRoleService::landingRoute($user);
+            if (! $landing) {
+                Auth::logout();
+                return back()->withInput($request->only('email'))->withErrors([
+                    'email' => 'Your administrator account has no module access. Please contact the Super Admin.',
+                ]);
+            }
+
             $request->session()->regenerate();
-            return redirect()->intended(route('admin.dashboard'))->with('success', 'Welcome to Store Admin Portal!');
+            return redirect()->route($landing)->with('success', 'Welcome to Store Admin Portal!');
         }
 
         return back()->withInput($request->only('email'))->withErrors([
