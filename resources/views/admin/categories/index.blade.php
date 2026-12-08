@@ -31,7 +31,7 @@
                     @foreach($categories as $category)
                         <tr class="hover:bg-amber-50/30 transition-colors">
                             <td class="p-4 pl-6 flex items-center gap-3">
-                                <img src="{{ asset($category->image ?? 'images/products/mango_pickle.png') }}" alt="{{ $category->name }}" class="w-12 h-12 rounded-xl object-cover border border-amber-200 bg-amber-50 shrink-0">
+                                <img src="{{ $category->display_image }}" alt="{{ $category->name }}" class="w-12 h-12 rounded-xl object-cover border border-amber-200 bg-amber-50 shrink-0">
                                 <div>
                                     <h4 class="font-bold text-slate-900 text-sm">{{ $category->name }}</h4>
                                     <p class="text-[11px] text-slate-400 line-clamp-1 max-w-xs">{{ $category->description }}</p>

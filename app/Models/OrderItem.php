@@ -27,6 +27,11 @@ class OrderItem extends Model
         'quantity' => 'integer',
     ];
 
+    public function getDisplayImageAttribute()
+    {
+        return \App\Support\ImageUrl::resolve($this->image);
+    }
+
     public function order()
     {
         return $this->belongsTo(Order::class);

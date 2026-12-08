@@ -406,7 +406,7 @@
             <!-- Dynamically populated via JS or server rendered -->
             @forelse($cartService->getItems() as $item)
                 <div class="pt-4 first:pt-0 flex gap-3 group" data-variant-id="{{ $item['variant_id'] }}">
-                    <img src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}" class="w-16 h-16 rounded-xl object-cover border border-amber-100 shrink-0 bg-amber-50">
+                    <img src="{{ $item['image_url'] ?? \App\Support\ImageUrl::resolve($item['image'] ?? null) }}" alt="{{ $item['name'] }}" class="w-16 h-16 rounded-xl object-cover border border-amber-100 shrink-0 bg-amber-50">
                     <div class="flex-1 min-w-0">
                         <div class="flex justify-between items-start gap-1">
                             <h4 class="text-xs font-bold text-slate-800 truncate">{{ $item['name'] }}</h4>
@@ -591,13 +591,22 @@
             const icon = type === 'success' ? 'fa-circle-check text-emerald-400' : (type === 'error' ? 'fa-circle-exclamation text-rose-400' : 'fa-circle-info text-amber-400');
             
             toast.className = `pointer-events-auto ${colorClass} px-4 py-3 rounded-xl shadow-xl flex items-center justify-between gap-3 text-xs font-medium border transition-all duration-300`;
-            toast.innerHTML = `
-                <div class="flex items-center gap-2.5">
-                    <i class="fa-solid ${icon} text-base"></i>
-                    <span>${message}</span>
-                </div>
-                <button onclick="this.parentElement.remove()" class="text-white/70 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
-            `;
+            // BUG-046: message may contain admin-entered product
+            // name/weight — render as text, never as HTML.
+            const toastBody = document.createElement('div');
+            toastBody.className = 'flex items-center gap-2.5';
+            const toastIcon = document.createElement('i');
+            toastIcon.className = `fa-solid ${icon} text-base`;
+            const toastText = document.createElement('span');
+            toastText.textContent = message;
+            toastBody.append(toastIcon, toastText);
+            const toastClose = document.createElement('button');
+            toastClose.className = 'text-white/70 hover:text-white';
+            const toastCloseIcon = document.createElement('i');
+            toastCloseIcon.className = 'fa-solid fa-xmark';
+            toastClose.appendChild(toastCloseIcon);
+            toastClose.addEventListener('click', () => toast.remove());
+            toast.append(toastBody, toastClose);
             container.appendChild(toast);
             setTimeout(() => {
                 toast.remove();
@@ -715,32 +724,68 @@
                     </div>
                 `;
             } else {
-                let html = '';
+                // BUG-046: build nodes and assign textContent so
+                // admin-entered name/weight can never become markup.
+                listContainer.replaceChildren();
                 items.forEach(item => {
-                    html += `
-                        <div class="pt-4 first:pt-0 flex gap-3 group" data-variant-id="${item.variant_id}">
-                            <img src="/${item.image}" alt="${item.name}" class="w-16 h-16 rounded-xl object-cover border border-amber-100 shrink-0 bg-amber-50">
-                            <div class="flex-1 min-w-0">
-                                <div class="flex justify-between items-start gap-1">
-                                    <h4 class="text-xs font-bold text-slate-800 truncate">${item.name}</h4>
-                                    <button onclick="removeCartItem(${item.variant_id})" class="text-slate-300 hover:text-rose-600 transition-colors text-xs p-1">
-                                        <i class="fa-solid fa-trash-can"></i>
-                                    </button>
-                                </div>
-                                <p class="text-[11px] text-amber-800 font-semibold mt-0.5">${item.weight}</p>
-                                <div class="flex justify-between items-center mt-2.5">
-                                    <div class="flex items-center border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
-                                        <button onclick="updateCartQty(${item.variant_id}, ${item.quantity - 1})" class="px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-200 transition-colors">-</button>
-                                        <span class="px-2.5 py-0.5 text-xs font-bold text-slate-800">${item.quantity}</span>
-                                        <button onclick="updateCartQty(${item.variant_id}, ${item.quantity + 1})" class="px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-200 transition-colors">+</button>
-                                    </div>
-                                    <span class="text-xs font-bold text-slate-900">₹${Number(item.total).toFixed(2)}</span>
-                                </div>
-                            </div>
-                        </div>
-                    `;
+                    const variantId = Number(item.variant_id);
+                    const quantity = Number(item.quantity);
+
+                    const row = document.createElement('div');
+                    row.className = 'pt-4 first:pt-0 flex gap-3 group';
+                    row.dataset.variantId = variantId;
+
+                    const img = document.createElement('img');
+                    img.src = item.image_url || '';
+                    img.alt = item.name || '';
+                    img.className = 'w-16 h-16 rounded-xl object-cover border border-amber-100 shrink-0 bg-amber-50';
+
+                    const body = document.createElement('div');
+                    body.className = 'flex-1 min-w-0';
+
+                    const header = document.createElement('div');
+                    header.className = 'flex justify-between items-start gap-1';
+                    const title = document.createElement('h4');
+                    title.className = 'text-xs font-bold text-slate-800 truncate';
+                    title.textContent = item.name || '';
+                    const removeBtn = document.createElement('button');
+                    removeBtn.className = 'text-slate-300 hover:text-rose-600 transition-colors text-xs p-1';
+                    const removeIcon = document.createElement('i');
+                    removeIcon.className = 'fa-solid fa-trash-can';
+                    removeBtn.appendChild(removeIcon);
+                    removeBtn.addEventListener('click', () => removeCartItem(variantId));
+                    header.append(title, removeBtn);
+
+                    const weight = document.createElement('p');
+                    weight.className = 'text-[11px] text-amber-800 font-semibold mt-0.5';
+                    weight.textContent = item.weight || '';
+
+                    const footer = document.createElement('div');
+                    footer.className = 'flex justify-between items-center mt-2.5';
+                    const qtyBox = document.createElement('div');
+                    qtyBox.className = 'flex items-center border border-slate-200 rounded-lg overflow-hidden bg-slate-50';
+                    const minusBtn = document.createElement('button');
+                    minusBtn.className = 'px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-200 transition-colors';
+                    minusBtn.textContent = '-';
+                    minusBtn.addEventListener('click', () => updateCartQty(variantId, quantity - 1));
+                    const qtyText = document.createElement('span');
+                    qtyText.className = 'px-2.5 py-0.5 text-xs font-bold text-slate-800';
+                    qtyText.textContent = quantity;
+                    const plusBtn = document.createElement('button');
+                    plusBtn.className = 'px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-200 transition-colors';
+                    plusBtn.textContent = '+';
+                    plusBtn.addEventListener('click', () => updateCartQty(variantId, quantity + 1));
+                    qtyBox.append(minusBtn, qtyText, plusBtn);
+
+                    const total = document.createElement('span');
+                    total.className = 'text-xs font-bold text-slate-900';
+                    total.textContent = '₹' + Number(item.total).toFixed(2);
+
+                    footer.append(qtyBox, total);
+                    body.append(header, weight, footer);
+                    row.append(img, body);
+                    listContainer.appendChild(row);
                 });
-                listContainer.innerHTML = html;
             }
         }
 

@@ -25,7 +25,7 @@ Route::post('/auth/google/firebase', [GoogleAuthController::class, 'handleFireba
 Route::post('/otp/send', [OtpController::class, 'send'])->middleware('throttle:otp-send')->name('otp.send');
 Route::post('/otp/verify', [OtpController::class, 'verify'])->middleware('throttle:otp-verify')->name('otp.verify');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'account.active'])->group(function () {
     Route::get('/account', [CustomerAccountController::class, 'dashboard'])->name('customer.dashboard');
     Route::get('/account/profile', [CustomerAccountController::class, 'profile'])->name('customer.profile');
     Route::put('/account/profile', [CustomerAccountController::class, 'updateProfile'])->name('customer.profile.update');

@@ -27,7 +27,7 @@
         <!-- Product Image Preview -->
         <div class="lg:col-span-5 space-y-4">
             <div class="relative bg-white rounded-3xl p-4 border border-amber-100 shadow-md overflow-hidden group">
-                <img id="mainProductImg" src="{{ asset($product->image ?? 'images/products/mango_pickle.png') }}" onerror="this.onerror=null;this.src='{{ asset('images/products/mango_pickle.png') }}';" alt="{{ $product->name }}" class="w-full h-[420px] object-cover rounded-2xl group-hover:scale-105 transition-transform duration-500">
+                <img id="mainProductImg" src="{{ $product->display_image }}" onerror="this.onerror=null;this.src='{{ asset('images/products/mango_pickle.png') }}';" alt="{{ $product->name }}" class="w-full h-[420px] object-cover rounded-2xl group-hover:scale-105 transition-transform duration-500">
                 
                 @if($product->spice_level)
                     <div class="absolute top-8 left-8">
@@ -99,7 +99,7 @@
                 <div class="grid grid-cols-3 gap-3">
                     @foreach($product->variants as $v)
                         <button type="button" 
-                            onclick="selectDetailVariant({{ $v->id }}, {{ $v->effective_price }}, {{ $v->price }}, {{ $v->discount_percent }}, '{{ $v->sku }}', {{ $v->stock_quantity }})"
+                            onclick="selectDetailVariant({{ $v->id }}, {{ $v->effective_price }}, {{ $v->price }}, {{ $v->discount_percent }}, @js($v->sku), {{ $v->stock_quantity }})"
                             id="detailVarBtn-{{ $v->id }}"
                             class="detail-variant-btn p-3 rounded-2xl border text-center transition-all {{ $v->id === $defaultVariant->id ? 'border-amber-700 bg-amber-100/60 ring-2 ring-amber-700/20 shadow-xs' : 'border-slate-200 bg-white hover:border-amber-400' }}">
                             <p class="text-xs font-extrabold text-slate-900">{{ $v->weight_value }}</p>
@@ -213,7 +213,7 @@
                     @endphp
                     <div class="bg-white rounded-3xl p-5 border border-amber-100 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between">
                         <a href="{{ route('shop.show', $rel->slug) }}" class="block w-full h-44 rounded-2xl overflow-hidden bg-amber-50 mb-3">
-                            <img src="{{ asset($rel->image ?? 'images/products/mango_pickle.png') }}" alt="{{ $rel->name }}" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500">
+                            <img src="{{ $rel->display_image }}" alt="{{ $rel->name }}" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500">
                         </a>
                         <div>
                             <span class="text-[10px] font-bold uppercase text-amber-700">{{ $rel->category->name }}</span>

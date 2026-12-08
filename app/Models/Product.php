@@ -69,13 +69,9 @@ class Product extends Model
 
     public function getDisplayImageAttribute()
     {
-        if (!empty($this->image)) {
-            if (str_starts_with($this->image, 'http://') || str_starts_with($this->image, 'https://')) {
-                return $this->image;
-            }
-            return asset($this->image);
-        }
-        return asset('images/products/mango_pickle.png');
+        // BUG-053: uploads live on the public disk (/storage/...),
+        // seeded images under public/images, external URLs as-is.
+        return \App\Support\ImageUrl::resolve($this->image);
     }
 
     public function scopeActive($query)

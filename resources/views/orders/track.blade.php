@@ -124,7 +124,7 @@
                     @foreach($order->items as $item)
                         <div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-4">
                             <div class="flex items-center gap-3">
-                                <img src="{{ asset($item->image ?? 'images/products/mango_pickle.png') }}" alt="{{ $item->product_name }}" class="w-12 h-12 rounded-xl object-cover border border-amber-100 bg-amber-50">
+                                <img src="{{ $item->display_image }}" alt="{{ $item->product_name }}" class="w-12 h-12 rounded-xl object-cover border border-amber-100 bg-amber-50">
                                 <div>
                                     <h5 class="text-xs font-bold text-slate-900">{{ $item->product_name }}</h5>
                                     <span class="text-[11px] font-semibold text-amber-800">{{ $item->variant_weight }} × {{ $item->quantity }}</span>

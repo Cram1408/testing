@@ -195,7 +195,7 @@
                 <div class="space-y-4 max-h-80 overflow-y-auto divide-y divide-slate-100">
                     @foreach($items as $item)
                         <div class="pt-3 first:pt-0 flex items-center gap-3">
-                            <img src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}" class="w-14 h-14 rounded-xl object-cover border border-amber-100 bg-amber-50 shrink-0">
+                            <img src="{{ $item['image_url'] ?? \App\Support\ImageUrl::resolve($item['image'] ?? null) }}" alt="{{ $item['name'] }}" class="w-14 h-14 rounded-xl object-cover border border-amber-100 bg-amber-50 shrink-0">
                             <div class="flex-1 min-w-0">
                                 <h4 class="text-xs font-bold text-slate-900 truncate">{{ $item['name'] }}</h4>
                                 <p class="text-[11px] text-amber-800 font-semibold">{{ $item['weight'] }} × {{ $item['quantity'] }}</p>

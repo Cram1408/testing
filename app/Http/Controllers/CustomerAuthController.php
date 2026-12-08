@@ -14,8 +14,13 @@ class CustomerAuthController extends Controller
     public function showLogin()
     {
         if (Auth::check()) {
-            return Auth::user()->isAdmin()
-                ? redirect()->route('admin.dashboard')
+            if (Auth::user()->is_deactivated) {
+                Auth::logout();
+                return view('auth.customer-login');
+            }
+            $landing = Auth::user()->isAdmin() ? \App\Services\AdminRoleService::landingRoute(Auth::user()) : null;
+            return $landing
+                ? redirect()->route($landing)
                 : redirect()->route('customer.dashboard');
         }
         return view('auth.customer-login');
@@ -41,7 +46,15 @@ class CustomerAuthController extends Controller
             }
 
             if (Auth::user()->isAdmin()) {
-                return redirect()->intended(route('admin.dashboard'));
+                $landing = \App\Services\AdminRoleService::landingRoute(Auth::user());
+                if ($landing) {
+                    return redirect()->route($landing);
+                }
+                // Admin with no modules: no admin page is available.
+                Auth::logout();
+                return back()->withInput($request->only('email'))->withErrors([
+                    'email' => 'Your administrator account has no module access. Please contact the Super Admin.',
+                ]);
             }
 
             return redirect()->intended(route('customer.dashboard'))

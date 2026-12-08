@@ -97,6 +97,15 @@ class JwtAuthController extends Controller
             ], Response::HTTP_UNAUTHORIZED);
         }
 
+        // BUG-036: deactivated accounts must not receive JWTs.
+        if ($user->is_deactivated) {
+            return response()->json([
+                'status'  => 'error',
+                'code'    => 'account_deactivated',
+                'message' => 'This account has been deactivated. Please contact support.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
         $tokenData = $this->jwtService->generateTokenPair($user);
 
         return response()->json([

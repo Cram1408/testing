@@ -45,7 +45,7 @@
                     @forelse($products as $product)
                         <tr class="hover:bg-amber-50/30 transition-colors">
                             <td class="p-4 pl-6 flex items-center gap-3">
-                                <img src="{{ asset($product->image ?? 'images/products/mango_pickle.png') }}" onerror="this.onerror=null;this.src='{{ asset('images/products/mango_pickle.png') }}';" alt="{{ $product->name }}" class="w-14 h-14 rounded-2xl object-cover border border-amber-200 bg-amber-50 shrink-0">
+                                <img src="{{ $product->display_image }}" onerror="this.onerror=null;this.src='{{ asset('images/products/mango_pickle.png') }}';" alt="{{ $product->name }}" class="w-14 h-14 rounded-2xl object-cover border border-amber-200 bg-amber-50 shrink-0">
                                 <div>
                                     <h4 class="font-bold text-slate-900 text-sm">
                                         <a href="{{ route('admin.products.edit', $product->id) }}" class="hover:text-amber-800">{{ $product->name }}</a>

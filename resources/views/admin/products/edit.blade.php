@@ -84,7 +84,7 @@
                     <div class="mb-3 flex items-center gap-3">
                         @if($product->image)
                             <img id="currentProductImg"
-                                 src="{{ asset('storage/' . $product->image) }}"
+                                 src="{{ $product->display_image }}"
                                  class="w-16 h-16 rounded-xl object-cover border border-amber-200 bg-amber-50 shadow-sm"
                                  onerror="this.style.display='none'; document.getElementById('noImgPlaceholder').style.display='flex';">
                         @endif

@@ -110,7 +110,7 @@
             @foreach($categories as $category)
                 <a href="{{ route('shop.category', $category->slug) }}" class="group relative rounded-3xl bg-white p-5 border border-amber-100 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1.5 flex flex-col justify-between overflow-hidden">
                     <div class="w-full h-44 rounded-2xl overflow-hidden bg-amber-50 mb-4 relative">
-                        <img src="{{ asset($category->image ?? 'images/products/mango_pickle.png') }}" alt="{{ $category->name }}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
+                        <img src="{{ $category->display_image }}" alt="{{ $category->name }}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
                         <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-xs text-[10px] font-bold text-amber-900 shadow-sm">
                             {{ $category->products_count ?? 0 }} {{ Str::plural('Item', $category->products_count ?? 0) }}
                         </span>
@@ -169,7 +169,7 @@
 
                     <!-- Image -->
                     <a href="{{ route('shop.show', $product->slug) }}" class="block w-full h-52 rounded-2xl overflow-hidden bg-amber-50 mb-4 relative">
-                        <img src="{{ asset($product->image ?? 'images/products/mango_pickle.png') }}" onerror="this.onerror=null;this.src='{{ asset('images/products/mango_pickle.png') }}';" alt="{{ $product->name }}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <img src="{{ $product->display_image }}" onerror="this.onerror=null;this.src='{{ asset('images/products/mango_pickle.png') }}';" alt="{{ $product->name }}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                     </a>
 
                     <!-- Title & Tagline -->
@@ -186,7 +186,7 @@
                             <div class="flex flex-wrap gap-1.5">
                                 @foreach($product->variants as $variant)
                                     <button type="button" 
-                                        onclick="selectCardVariant({{ $product->id }}, {{ $variant->id }}, {{ $variant->effective_price }}, {{ $variant->price }}, '{{ $variant->sku }}')"
+                                        onclick="selectCardVariant({{ $product->id }}, {{ $variant->id }}, {{ $variant->effective_price }}, {{ $variant->price }}, @js($variant->sku))"
                                         class="variant-btn-{{ $product->id }} px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all {{ $variant->id === $defaultVar->id ? 'bg-amber-700 text-white border-amber-700 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-amber-400' }}"
                                         data-variant-id="{{ $variant->id }}">
                                         {{ $variant->weight_value }}

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Order;
+use App\Services\AdminRoleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
 
@@ -10,7 +11,8 @@ use Illuminate\Support\Facades\URL;
  * BUG-008/009/010: an order number alone is not proof of ownership.
  *
  * Access is granted by one of:
- *  - being the authenticated owner (orders.user_id) or an admin;
+ *  - being the authenticated owner (orders.user_id), or an active
+ *    admin who holds the orders permission (BUG-044);
  *  - having placed the order in this session (checkout grants view + action
  *    access, so legitimate guest checkout/payment keeps working);
  *  - opening a signed, expiring link for that exact order (payment links
@@ -78,8 +80,15 @@ class OrderAccess
             return false;
         }
 
+        // BUG-036/044: deactivated accounts get nothing from their
+        // identity, and admin access requires the orders module —
+        // being any admin is not enough.
+        if (AdminRoleService::isDeactivated($user->id)) {
+            return false;
+        }
+
         return ($order->user_id !== null && (int) $order->user_id === (int) $user->id)
-            || (method_exists($user, 'isAdmin') && $user->isAdmin());
+            || AdminRoleService::hasPermission($user, 'orders');
     }
 
     private static function inSession(Request $request, string $key, string $orderNumber): bool

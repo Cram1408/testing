@@ -74,7 +74,7 @@
                     @forelse($variants as $variant)
                         <tr class="hover:bg-amber-50/30 transition-colors">
                             <td class="p-4 pl-6 flex items-center gap-3">
-                                <img src="{{ asset($variant->product->image ?? 'images/products/mango_pickle.png') }}" class="w-10 h-10 rounded-xl object-cover border border-amber-200 bg-amber-50 shrink-0">
+                                <img src="{{ $variant->product->display_image }}" class="w-10 h-10 rounded-xl object-cover border border-amber-200 bg-amber-50 shrink-0">
                                 <div>
                                     <h4 class="font-bold text-slate-900 text-xs">{{ $variant->product->name }}</h4>
                                     <span class="text-[10px] text-slate-400">{{ $variant->product->category->name }}</span>

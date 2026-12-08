@@ -80,6 +80,7 @@
                                             <i class="fa-solid fa-check"></i>
                                         </span>
                                     @else
+                                        @if($loop->first)<input type="hidden" name="permissions_present[]" value="{{ $admin->id }}">@endif
                                         <input type="checkbox" name="permissions[{{ $admin->id }}][]" value="{{ $mKey }}"
                                             class="rounded border-amber-300 text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer"
                                             {{ in_array($mKey, $userModules) ? 'checked' : '' }}>

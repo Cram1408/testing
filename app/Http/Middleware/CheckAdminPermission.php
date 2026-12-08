@@ -29,7 +29,17 @@ class CheckAdminPermission
         }
 
         if (!$user->hasPermission($module)) {
-            return redirect()->route('admin.dashboard')->with('error', "Access denied. You do not have permission to manage the " . ucfirst($module) . " module. Contact your Super Admin for access.");
+            // BUG-054: never bounce to the dashboard unconditionally —
+            // an admin without dashboard permission would loop. Send
+            // them to their first permitted module, or deny outright.
+            $landing = \App\Services\AdminRoleService::landingRoute($user);
+            $message = "Access denied. You do not have permission to manage the " . ucfirst($module) . " module. Contact your Super Admin for access.";
+
+            if ($landing && $landing !== $request->route()?->getName()) {
+                return redirect()->route($landing)->with('error', $message);
+            }
+
+            abort(403, $message);
         }
 
         return $next($request);

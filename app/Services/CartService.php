@@ -37,6 +37,7 @@ class CartService
                 'price' => $price,
                 'original_price' => (float) $variant->price,
                 'image' => $variant->product->image,
+                'image_url' => \App\Support\ImageUrl::resolve($variant->product->image),
                 'quantity' => $qty,
                 'max_stock' => $variant->stock_quantity,
                 'total' => $price * $qty,

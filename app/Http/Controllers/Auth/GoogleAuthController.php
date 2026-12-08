@@ -82,6 +82,11 @@ class GoogleAuthController extends Controller
             ->first();
 
         if ($user) {
+            // BUG-036: deactivated accounts cannot sign in via Google.
+            if ($user->is_deactivated) {
+                return response()->json(['success' => false, 'message' => 'This account has been deactivated. Please contact support.'], 403);
+            }
+
             // BUG-025: google_id is not mass-assignable; set it explicitly.
             $user->forceFill([
                 'google_id' => $user->google_id ?: $uid,
@@ -104,8 +109,9 @@ class GoogleAuthController extends Controller
         Auth::login($user, true);
         $request->session()->regenerate();
 
-        $redirectUrl = $user->isAdmin()
-            ? route('admin.dashboard')
+        $landing = $user->isAdmin() ? \App\Services\AdminRoleService::landingRoute($user) : null;
+        $redirectUrl = $landing
+            ? route($landing)
             : redirect()->intended(route('customer.dashboard'))->getTargetUrl();
 
         return response()->json([
@@ -138,6 +144,11 @@ class GoogleAuthController extends Controller
                 ->first();
 
             if ($user) {
+                // BUG-036: deactivated accounts cannot sign in via Google.
+                if ($user->is_deactivated) {
+                    return redirect()->route('login')->with('error', 'This account has been deactivated. Please contact support.');
+                }
+
                 // Link Google ID and update avatar if not already present
                 // BUG-025: google_id is not mass-assignable; set it explicitly.
                 $user->forceFill([
@@ -162,7 +173,10 @@ class GoogleAuthController extends Controller
             $request->session()->regenerate();
 
             if ($user->isAdmin()) {
-                return redirect()->intended(route('admin.dashboard'));
+                $landing = \App\Services\AdminRoleService::landingRoute($user);
+                if ($landing) {
+                    return redirect()->route($landing);
+                }
             }
 
             return redirect()->intended(route('customer.dashboard'))
