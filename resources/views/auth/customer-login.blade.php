@@ -125,7 +125,8 @@
         measurementId: "{{ config('services.firebase.measurement_id') }}"
     };
 
-    if (!firebase.apps.length) {
+    // BUG-029: Firebase config comes from the environment; skip init when unset.
+    if (firebaseConfig.apiKey && firebaseConfig.projectId && !firebase.apps.length) {
         firebase.initializeApp(firebaseConfig);
     }
 

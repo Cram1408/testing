@@ -100,7 +100,7 @@
                     <span>Back to Order Details</span>
                 </a>
             @else
-                <a href="{{ route('checkout.confirmation', $order->order_number) }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-amber-800 transition-colors">
+                <a href="{{ \App\Support\OrderAccess::confirmationUrl($order) }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-amber-800 transition-colors">
                     <i class="fa-solid fa-arrow-left text-[11px]"></i>
                     <span>Back to Confirmation</span>
                 </a>

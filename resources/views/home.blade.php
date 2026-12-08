@@ -81,10 +81,7 @@
                             <i class="fa-solid fa-award"></i>
                         </div>
                         <div>
-                            <div class="flex text-amber-500 text-xs gap-1">
-                                <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
-                            </div>
-                            <p class="text-xs font-bold text-slate-800 mt-0.5">4.9/5 from 10,000+ Families</p>
+                            <p class="text-xs font-bold text-slate-800 mt-0.5">Artisanal Quality</p>
                             <p class="text-[10px] text-slate-500">Pure Indian Flavours Delivered</p>
                         </div>
                     </div>

@@ -12,18 +12,31 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    // BUG-025: 'role' and 'google_id' are deliberately NOT mass-assignable.
+    // Trusted code paths (seeders, admin management, Google sign-in) set
+    // them explicitly via forceFill() so a future update($request->all())
+    // can never escalate privileges or hijack a Google identity link.
     protected $fillable = [
         'name',
         'email',
-        'google_id',
         'avatar',
         'password',
-        'role',
         'phone',
         'address',
         'city',
         'state',
         'postal_code',
+    ];
+
+    /**
+     * Attributes that must never be serialised (BUG-012).
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password',
+        'remember_token',
+        'google_id',
     ];
 
     /**
@@ -41,12 +54,15 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return in_array($this->role, ['admin', 'super_admin']) || $this->email === 'adminram14@achaarg.com';
+        // BUG-007 fix: admin status comes from the role column only.
+        // A hard-coded email here meant any account with that address was
+        // an admin regardless of its role.
+        return in_array($this->role, ['admin', 'super_admin']);
     }
 
     public function isSuperAdmin(): bool
     {
-        return $this->role === 'super_admin' || $this->email === 'adminram14@achaarg.com';
+        return $this->role === 'super_admin';
     }
 
     public function hasPermission(string $module): bool

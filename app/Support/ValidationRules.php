@@ -9,15 +9,17 @@ class ValidationRules
         return [$field => ['required', 'string', 'max:100', 'regex:/^[a-zA-Z\s]+$/']];
     }
 
-    public static function phone(string $field = 'phone', bool $required = true): array
+    public static function phone(string $field = 'phone', bool $required = true, bool $unique = false, ?int $ignoreId = null): array
     {
-        return [
-            $field => [
-                $required ? 'required' : 'nullable',
-                'digits:10',
-                'regex:/^[6-9]\d{9}$/',
-            ],
+        $rules = [
+            $required ? 'required' : 'nullable',
+            'digits:10',
+            'regex:/^[6-9]\d{9}$/',
         ];
+        if ($unique) { // BUG-018
+            $rules[] = $ignoreId ? "unique:users,phone,{$ignoreId}" : 'unique:users,phone';
+        }
+        return [$field => $rules];
     }
 
     public static function addressFields(bool $required = false): array
@@ -44,6 +46,7 @@ class ValidationRules
             "{$phoneField}.required" => 'Mobile number is required.',
             "{$phoneField}.digits"   => 'Phone number must contain exactly 10 digits.',
             "{$phoneField}.regex"    => 'Phone number must be a valid 10-digit number without alphabets or special characters.',
+            "{$phoneField}.unique"   => 'An account with this mobile number already exists.',
             'city.required'          => 'City is required.',
             'city.regex'             => 'City may only contain alphabetic characters and spaces. Numbers and special characters are not allowed.',
             'state.required'         => 'State is required.',

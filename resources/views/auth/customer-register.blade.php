@@ -412,7 +412,7 @@ async function verifyOtp() {
                 body: JSON.stringify({
                     phone,
                     otp,
-                    firebase_verified: true,
+                    id_token: idToken,
                     purpose: 'registration'
                 }),
             });
@@ -571,7 +571,8 @@ function hideFeedback() {
         measurementId: "{{ config('services.firebase.measurement_id') }}"
     };
 
-    if (!firebase.apps.length) {
+    // BUG-029: Firebase config comes from the environment; skip init when unset.
+    if (firebaseConfig.apiKey && firebaseConfig.projectId && !firebase.apps.length) {
         firebase.initializeApp(firebaseConfig);
     }
 

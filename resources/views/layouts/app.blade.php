@@ -127,6 +127,7 @@
         $announcementBadge  = \App\Services\SettingService::get('announcement_badge', "Dadi's Secret");
         $announcementText   = \App\Services\SettingService::get('announcement_text', "Sun-Dried Pickles in Kachi Ghani Mustard Oil & Royal Digestive Mukhwas");
         $freeShippingMin    = \App\Services\SettingService::get('free_shipping_min', 499);
+        $standardShippingFee = \App\Services\SettingService::get('standard_shipping_fee', 49);
         $supportPhone       = \App\Services\SettingService::get('support_phone', '+91 98765 43210');
     @endphp
     @if($announcementActive)
@@ -383,7 +384,7 @@
         <div class="bg-amber-50/70 p-3.5 border-b border-amber-100/70">
             @php
                 $freeRem = $cartService->getFreeShippingRemaining();
-                $freePct = min(100, max(0, ($cartSubtotal / 499) * 100));
+                $freePct = min(100, max(0, ($cartSubtotal / max(1, $freeShippingMin)) * 100));
             @endphp
             <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
                 <span id="freeShippingText">
@@ -393,7 +394,7 @@
                         Add <strong class="text-amber-800">₹<span id="freeRemainingAmount">{{ $freeRem }}</span></strong> more for Free Shipping!
                     @endif
                 </span>
-                <span class="text-slate-400 text-[10px]">Threshold: ₹499</span>
+                <span class="text-slate-400 text-[10px]">Threshold: ₹{{ $freeShippingMin }}</span>
             </div>
             <div class="w-full bg-amber-200/60 rounded-full h-2 overflow-hidden">
                 <div id="freeShippingBar" class="bg-gradient-to-r from-amber-500 to-emerald-600 h-2 rounded-full transition-all duration-300" style="width: {{ $freePct }}%"></div>
@@ -676,14 +677,16 @@
             document.getElementById('drawerItemsCount').textContent = count;
             document.getElementById('drawerSubtotal').textContent = Number(subtotal).toFixed(2);
 
-            const shipping = subtotal >= 499 || subtotal === 0 ? 0 : 49;
+            const freeThreshold = {{ (float) $freeShippingMin }};
+            const standardFee = {{ (float) $standardShippingFee }};
+            const shipping = subtotal >= freeThreshold || subtotal === 0 ? 0 : standardFee;
             const total = subtotal + shipping;
             document.getElementById('drawerTotal').textContent = Number(total).toFixed(2);
-            document.getElementById('drawerShippingStatus').textContent = shipping === 0 ? 'FREE' : '₹49.00';
+            document.getElementById('drawerShippingStatus').textContent = shipping === 0 ? 'FREE' : '₹' + standardFee.toFixed(2);
 
             // Free shipping bar
-            const remaining = Math.max(0, 499 - subtotal);
-            const pct = Math.min(100, Math.max(0, (subtotal / 499) * 100));
+            const remaining = Math.max(0, freeThreshold - subtotal);
+            const pct = Math.min(100, Math.max(0, (subtotal / Math.max(1, freeThreshold)) * 100));
             const bar = document.getElementById('freeShippingBar');
             if (bar) bar.style.width = pct + '%';
 

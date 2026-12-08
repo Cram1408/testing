@@ -17,25 +17,33 @@ class CartService
         $rawCart = session()->get('cart', []);
         $items = [];
 
+        $pruned = false;
         foreach ($rawCart as $variantId => $item) {
             $variant = ProductVariant::with('product')->find($variantId);
-            if ($variant && $variant->product && $variant->product->is_active) {
-                $qty = min($item['quantity'], max(1, $variant->stock_quantity));
-                $price = (float) $variant->effective_price;
-                $items[$variantId] = [
-                    'variant_id' => $variant->id,
-                    'product_id' => $variant->product->id,
-                    'name' => $variant->product->name,
-                    'slug' => $variant->product->slug,
-                    'weight' => $variant->weight_value,
-                    'price' => $price,
-                    'original_price' => (float) $variant->price,
-                    'image' => $variant->product->image,
-                    'quantity' => $qty,
-                    'max_stock' => $variant->stock_quantity,
-                    'total' => $price * $qty,
-                ];
+            // BUG-022: drop zero-stock (or inactive/missing) items instead of clamping to qty 1.
+            if (! $variant || ! $variant->product || ! $variant->product->is_active || $variant->stock_quantity <= 0) {
+                unset($rawCart[$variantId]);
+                $pruned = true;
+                continue;
             }
+            $qty = min($item['quantity'], $variant->stock_quantity);
+            $price = (float) $variant->effective_price;
+            $items[$variantId] = [
+                'variant_id' => $variant->id,
+                'product_id' => $variant->product->id,
+                'name' => $variant->product->name,
+                'slug' => $variant->product->slug,
+                'weight' => $variant->weight_value,
+                'price' => $price,
+                'original_price' => (float) $variant->price,
+                'image' => $variant->product->image,
+                'quantity' => $qty,
+                'max_stock' => $variant->stock_quantity,
+                'total' => $price * $qty,
+            ];
+        }
+        if ($pruned) {
+            session()->put('cart', $rawCart);
         }
 
         return $items;
@@ -185,9 +193,15 @@ class CartService
     /**
      * Amount remaining for free shipping
      */
+    /** Admin-configured free-shipping threshold (BUG-021). */
+    public function getFreeShippingThreshold(): float
+    {
+        return (float) SettingService::get('free_shipping_min', self::FREE_SHIPPING_THRESHOLD);
+    }
+
     public function getFreeShippingRemaining(): float
     {
         $subtotal = $this->getSubtotal();
-        return max(0, round(self::FREE_SHIPPING_THRESHOLD - $subtotal, 2));
+        return max(0, round($this->getFreeShippingThreshold() - $subtotal, 2));
     }
 }

@@ -10,6 +10,7 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
@@ -19,12 +20,29 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // 1. Seed Users (Idempotent)
+        //
+        // BUG-005 fix: passwords must never be hard-coded in the seeder.
+        // The previous values were in the (now public) repository, so they
+        // are public knowledge — anyone could log in as the admin. Take
+        // them from the environment instead; when no value is set, generate
+        // a random one and print it once, so a fresh seed is never left
+        // with a password that anyone can guess.
+        // NOTE: this only affects databases seeded AFTER this change.
+        // Any database seeded before it still has the old password — change
+        // it (admin panel, or `php artisan tinker` + Hash::make) on every
+        // existing deployment. The patch cannot rotate it for you.
+        $adminPassword = env('SEED_ADMIN_PASSWORD') ?: Str::random(16);
+        $demoPassword = env('SEED_DEMO_PASSWORD') ?: Str::random(12);
+
         $admin = User::firstOrCreate(
             ['email' => 'adminram14@achaarg.com'],
             [
                 'name' => 'Store Administrator',
-                'password' => Hash::make('adminR1a2m3p4@'),
-                'role' => 'admin',
+                'password' => Hash::make($adminPassword),
+                // BUG-007 fix: the primary admin is a super_admin by role.
+                // Super-admin status used to come from a hard-coded email
+                // check in User::isSuperAdmin(); it now comes from here.
+                'role' => 'super_admin',
                 'phone' => '+91 98765 43210',
                 'address' => 'Shop 12, Spice Market, Old Heritage Quarter',
                 'city' => 'Jaipur',
@@ -33,11 +51,26 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        // BUG-025: 'role' is not mass-assignable, so firstOrCreate() above
+        // silently discards it; set it explicitly for a newly seeded admin.
+        if ($admin->wasRecentlyCreated) {
+            $admin->forceFill(['role' => 'super_admin'])->save();
+        }
+
+        if ($admin->wasRecentlyCreated) {
+            if (env('SEED_ADMIN_PASSWORD')) {
+                $this->command->info('Seeded admin: adminram14@achaarg.com (password from SEED_ADMIN_PASSWORD).');
+            } else {
+                $this->command->warn('Seeded admin: adminram14@achaarg.com — generated password: ' . $adminPassword);
+                $this->command->warn('Save it now; it is not stored anywhere else. Set SEED_ADMIN_PASSWORD in .env to choose your own.');
+            }
+        }
+
         $customer = User::firstOrCreate(
             ['email' => 'customer@pickles.com'],
             [
                 'name' => 'Aarav Sharma',
-                'password' => Hash::make('password'),
+                'password' => Hash::make($demoPassword),
                 'role' => 'customer',
                 'phone' => '+91 98111 22334',
                 'address' => 'Flat 402, Royal Palms Heights, Link Road, Andheri West',
@@ -46,6 +79,14 @@ class DatabaseSeeder extends Seeder
                 'postal_code' => '400053',
             ]
         );
+
+        if ($customer->wasRecentlyCreated) {
+            $customer->forceFill(['role' => 'customer'])->save();
+        }
+
+        if ($customer->wasRecentlyCreated && ! env('SEED_DEMO_PASSWORD')) {
+            $this->command->warn('Seeded demo customer: customer@pickles.com — generated password: ' . $demoPassword);
+        }
 
         // 2. Seed Categories (Idempotent)
         $catPickles = Category::firstOrCreate(

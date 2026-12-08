@@ -25,14 +25,14 @@ Route::get('/cart/mini', [CartController::class, 'miniCart'])->name('cart.mini')
 
 Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
 Route::post('/checkout', [CheckoutController::class, 'process'])->name('checkout.process');
-Route::get('/order-confirmed/{orderNumber}', [CheckoutController::class, 'confirmation'])->name('checkout.confirmation');
-Route::get('/orders/{orderNumber}/invoice', [CheckoutController::class, 'invoice'])->name('order.invoice');
+Route::get('/order-confirmed/{orderNumber}', [CheckoutController::class, 'confirmation'])->middleware('throttle:order-view')->name('checkout.confirmation');
+Route::get('/orders/{orderNumber}/invoice', [CheckoutController::class, 'invoice'])->middleware('throttle:order-view')->name('order.invoice');
 
-Route::get('/payment/{orderNumber}', [PaymentController::class, 'show'])->name('payment.checkout');
-Route::post('/payment/{orderNumber}/verify', [PaymentController::class, 'verify'])->name('payment.verify');
-Route::post('/payment/{orderNumber}/failed', [PaymentController::class, 'failed'])->name('payment.failed');
-Route::post('/payment/{orderNumber}/cod', [PaymentController::class, 'switchToCod'])->name('payment.cod');
-Route::post('/payment/{orderNumber}/cancel', [PaymentController::class, 'cancel'])->name('payment.cancel');
+Route::get('/payment/{orderNumber}', [PaymentController::class, 'show'])->middleware('throttle:payment')->name('payment.checkout');
+Route::post('/payment/{orderNumber}/verify', [PaymentController::class, 'verify'])->middleware('throttle:payment')->name('payment.verify');
+Route::post('/payment/{orderNumber}/failed', [PaymentController::class, 'failed'])->middleware('throttle:payment')->name('payment.failed');
+Route::post('/payment/{orderNumber}/cod', [PaymentController::class, 'switchToCod'])->middleware('throttle:payment')->name('payment.cod');
+Route::post('/payment/{orderNumber}/cancel', [PaymentController::class, 'cancel'])->middleware('throttle:payment')->name('payment.cancel');
 
-Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('orders.track.index');
-Route::post('/track-order', [OrderTrackingController::class, 'track'])->name('orders.track.post');
+Route::get('/track-order', [OrderTrackingController::class, 'index'])->middleware('throttle:order-tracking')->name('orders.track.index');
+Route::post('/track-order', [OrderTrackingController::class, 'track'])->middleware('throttle:order-tracking')->name('orders.track.post');

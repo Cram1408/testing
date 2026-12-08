@@ -63,10 +63,6 @@
             <div>
                 <div class="flex items-center gap-2 mb-2">
                     <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">{{ $product->category->name }}</span>
-                    <div class="flex text-amber-500 text-xs gap-1 ml-2">
-                        <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
-                    </div>
-                    <span class="text-xs text-slate-400">(4.9/5 from 420+ reviews)</span>
                 </div>
 
                 <h1 class="font-serif-heading text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight">
