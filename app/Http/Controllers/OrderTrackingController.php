@@ -22,7 +22,7 @@ class OrderTrackingController extends Controller
             // contact check. Only a session that placed/verified the
             // order, its authenticated owner, or a signed link sees it;
             // everyone else gets the same empty form as a bad number.
-            if ($found && OrderAccess::canView($request, $found)) {
+            if ($found && OrderAccess::canView($request, $found, 'tracking')) {
                 $order = $found;
             }
         }
@@ -33,8 +33,8 @@ class OrderTrackingController extends Controller
     public function track(Request $request)
     {
         $request->validate([
-            'order_number' => 'required|string',
-            'contact' => 'required|string',
+            'order_number' => 'required|string|max:50',
+            'contact' => 'required|string|max:100',
         ]);
 
         $orderNumber = trim($request->order_number);
@@ -52,9 +52,12 @@ class OrderTrackingController extends Controller
             return back()->withInput()->with('error', 'No order found matching order number and contact details provided. Please verify and try again.');
         }
 
-        // Contact verified: this session may view the order (e.g. via
-        // the confirmation page's track link) without re-entering it.
-        OrderAccess::grant($request, $order->order_number);
+        // BUG-039: contact verification grants TRACKING scope only,
+        // for 30 minutes — it must not open the full-PII invoice or
+        // confirmation pages.
+        OrderAccess::grant($request, $order->order_number,
+            scopes: ['tracking'],
+            expiresAt: now()->addMinutes(30));
 
         return view('orders.track', compact('order', 'orderNumber'));
     }

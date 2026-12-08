@@ -162,11 +162,9 @@ class OrderController extends Controller
 
             if ($restock && in_array($validated['order_status'], ['cancelled', 'returned'], true)
                 && ! in_array($previousStatus, ['cancelled', 'returned'], true)) {
-                foreach ($locked->items as $item) {
-                    if ($item->variant) {
-                        $item->variant->increment('stock_quantity', $item->quantity);
-                    }
-                }
+                // BUG-043: one-time restock shared with customer
+                // cancel/expiry via stock_released_at.
+                app(\App\Services\OrderLifecycleService::class)->releaseStockLocked($locked);
             }
         });
 

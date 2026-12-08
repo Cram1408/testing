@@ -19,20 +19,42 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // BUG-047: production guard. Seeding creates a super-admin and
+        // (locally) a demo customer + sample paid order, so it must never
+        // run against production by accident. A deliberate first
+        // production seed sets SEED_ALLOW_PRODUCTION=true AND a strong
+        // SEED_ADMIN_PASSWORD (generated passwords are never printed in
+        // production, so they would be unrecoverable there).
+        $isProduction = app()->environment('production');
+        if ($isProduction && ! filter_var(env('SEED_ALLOW_PRODUCTION', false), FILTER_VALIDATE_BOOLEAN)) {
+            throw new \RuntimeException('Refusing to seed in production. Set SEED_ALLOW_PRODUCTION=true and a strong SEED_ADMIN_PASSWORD to seed deliberately.');
+        }
+        $seedDemoData = app()->environment(['local', 'testing']);
+
         // 1. Seed Users (Idempotent)
         //
         // BUG-005 fix: passwords must never be hard-coded in the seeder.
         // The previous values were in the (now public) repository, so they
         // are public knowledge — anyone could log in as the admin. Take
         // them from the environment instead; when no value is set, generate
-        // a random one and print it once, so a fresh seed is never left
-        // with a password that anyone can guess.
+        // a random one and print it once (never in production), so a fresh
+        // seed is never left with a password that anyone can guess.
+        // BUG-047: env-provided seed passwords must be at least 12 chars.
         // NOTE: this only affects databases seeded AFTER this change.
         // Any database seeded before it still has the old password — change
         // it (admin panel, or `php artisan tinker` + Hash::make) on every
         // existing deployment. The patch cannot rotate it for you.
-        $adminPassword = env('SEED_ADMIN_PASSWORD') ?: Str::random(16);
-        $demoPassword = env('SEED_DEMO_PASSWORD') ?: Str::random(12);
+        foreach (['SEED_ADMIN_PASSWORD', 'SEED_DEMO_PASSWORD'] as $envKey) {
+            $value = env($envKey);
+            if ($value && strlen($value) < 12) {
+                throw new \InvalidArgumentException("{$envKey} must be at least 12 characters.");
+            }
+        }
+        if ($isProduction && ! env('SEED_ADMIN_PASSWORD')) {
+            throw new \RuntimeException('SEED_ADMIN_PASSWORD (min 12 characters) is required when seeding production.');
+        }
+        $adminPassword = env('SEED_ADMIN_PASSWORD') ?: Str::random(20);
+        $demoPassword = env('SEED_DEMO_PASSWORD') ?: Str::random(16);
 
         $admin = User::firstOrCreate(
             ['email' => 'adminram14@achaarg.com'],
@@ -57,35 +79,39 @@ class DatabaseSeeder extends Seeder
             $admin->forceFill(['role' => 'super_admin'])->save();
         }
 
-        if ($admin->wasRecentlyCreated) {
+        if ($admin->wasRecentlyCreated && $this->command) {
             if (env('SEED_ADMIN_PASSWORD')) {
                 $this->command->info('Seeded admin: adminram14@achaarg.com (password from SEED_ADMIN_PASSWORD).');
-            } else {
+            } elseif (! $isProduction) {
                 $this->command->warn('Seeded admin: adminram14@achaarg.com — generated password: ' . $adminPassword);
                 $this->command->warn('Save it now; it is not stored anywhere else. Set SEED_ADMIN_PASSWORD in .env to choose your own.');
             }
         }
 
-        $customer = User::firstOrCreate(
-            ['email' => 'customer@pickles.com'],
-            [
-                'name' => 'Aarav Sharma',
-                'password' => Hash::make($demoPassword),
-                'role' => 'customer',
-                'phone' => '+91 98111 22334',
-                'address' => 'Flat 402, Royal Palms Heights, Link Road, Andheri West',
-                'city' => 'Mumbai',
-                'state' => 'Maharashtra',
-                'postal_code' => '400053',
-            ]
-        );
+        // BUG-047: the demo customer exists only for local/testing.
+        $customer = null;
+        if ($seedDemoData) {
+            $customer = User::firstOrCreate(
+                ['email' => 'customer@pickles.com'],
+                [
+                    'name' => 'Aarav Sharma',
+                    'password' => Hash::make($demoPassword),
+                    'role' => 'customer',
+                    'phone' => '+91 98111 22334',
+                    'address' => 'Flat 402, Royal Palms Heights, Link Road, Andheri West',
+                    'city' => 'Mumbai',
+                    'state' => 'Maharashtra',
+                    'postal_code' => '400053',
+                ]
+            );
 
-        if ($customer->wasRecentlyCreated) {
-            $customer->forceFill(['role' => 'customer'])->save();
-        }
+            if ($customer->wasRecentlyCreated) {
+                $customer->forceFill(['role' => 'customer'])->save();
+            }
 
-        if ($customer->wasRecentlyCreated && ! env('SEED_DEMO_PASSWORD')) {
-            $this->command->warn('Seeded demo customer: customer@pickles.com — generated password: ' . $demoPassword);
+            if ($customer->wasRecentlyCreated && ! env('SEED_DEMO_PASSWORD') && $this->command) {
+                $this->command->warn('Seeded demo customer: customer@pickles.com — generated password: ' . $demoPassword);
+            }
         }
 
         // 2. Seed Categories (Idempotent)
@@ -136,7 +162,10 @@ class DatabaseSeeder extends Seeder
         // 3. Seed Comprehensive Catalog (32 Pickles + 32 Mukhwas)
         $this->call(ProductCatalogSeeder::class);
 
-        // 4. Seed a Sample Order for Testing (Idempotent)
+        // 4. Seed a Sample Order for Testing (Idempotent, local/testing only — BUG-047)
+        if (! $seedDemoData || ! $customer) {
+            return;
+        }
         $order = Order::firstOrCreate(
             ['order_number' => 'ORD-202610-1001'],
             [

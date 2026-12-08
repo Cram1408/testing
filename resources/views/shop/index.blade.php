@@ -3,6 +3,13 @@
 @section('title', 'Browse Authentic Pickles & Mukhwas - AchaarG')
 
 @section('content')
+@php
+    // BUG-050: only sanitised filter keys are reflected into links.
+    $filterParams = array_filter($filters ?? []);
+    $freeShippingLabel = $freeShippingMin > 0
+        ? 'On all domestic orders over ₹' . rtrim(rtrim(number_format($freeShippingMin, 2), '0'), '.') . ' across India.'
+        : 'Free shipping on all domestic orders across India.';
+@endphp
 <div class="bg-gradient-to-b from-[#FFFBEB]/40 to-[#FDFBF7] py-8 border-b border-amber-200/40">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <!-- Breadcrumbs -->
@@ -43,7 +50,7 @@
                         <i class="fa-solid fa-sliders text-amber-700"></i>
                         <span>Filters</span>
                     </h3>
-                    @if(request()->hasAny(['category', 'q', 'spice', 'sort']))
+                    @if(!empty($filterParams))
                         <a href="{{ route('shop.index') }}" class="text-[11px] font-bold text-rose-600 hover:underline">Reset All</a>
                     @endif
                 </div>
@@ -53,16 +60,16 @@
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Categories</h4>
                     <ul class="space-y-1.5 text-xs">
                         <li>
-                            <a href="{{ route('shop.index', array_merge(request()->except('category', 'page'))) }}" 
-                               class="flex items-center justify-between px-3 py-2 rounded-xl transition-all {{ !request('category') ? 'bg-amber-100/70 text-amber-900 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
+                            <a href="{{ route('shop.index', collect($filterParams)->except('category')->all()) }}" 
+                               class="flex items-center justify-between px-3 py-2 rounded-xl transition-all {{ empty($filters['category']) ? 'bg-amber-100/70 text-amber-900 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                                 <span>All Categories</span>
-                                <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">{{ \App\Models\Product::count() }}</span>
+                                <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">{{ $totalVisibleProducts }}</span>
                             </a>
                         </li>
                         @foreach($categories as $cat)
                             <li>
-                                <a href="{{ route('shop.index', array_merge(request()->except('page'), ['category' => $cat->slug])) }}" 
-                                   class="flex items-center justify-between px-3 py-2 rounded-xl transition-all {{ request('category') === $cat->slug ? 'bg-amber-100/70 text-amber-900 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
+                                <a href="{{ route('shop.index', array_merge($filterParams, ['category' => $cat->slug])) }}" 
+                                   class="flex items-center justify-between px-3 py-2 rounded-xl transition-all {{ ($filters['category'] ?? null) === $cat->slug ? 'bg-amber-100/70 text-amber-900 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                                     <span>{{ $cat->name }}</span>
                                     <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">{{ $cat->products_count }}</span>
                                 </a>
@@ -75,9 +82,9 @@
                 <div>
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Spice Profile</h4>
                     <div class="flex flex-wrap gap-1.5">
-                        @foreach(['Mild', 'Medium', 'Spicy', 'Extra Spicy', 'Sweet & Tangy'] as $spice)
-                            <a href="{{ route('shop.index', array_merge(request()->except('page'), ['spice' => request('spice') === $spice ? null : $spice])) }}"
-                               class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all {{ request('spice') === $spice ? 'bg-amber-800 text-white border-amber-800' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-amber-400' }}">
+                        @foreach($spiceLevels as $spice)
+                            <a href="{{ route('shop.index', array_merge(collect($filterParams)->except('spice')->all(), ($filters['spice'] ?? null) === $spice ? [] : ['spice' => $spice])) }}"
+                               class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all {{ ($filters['spice'] ?? null) === $spice ? 'bg-amber-800 text-white border-amber-800' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-amber-400' }}">
                                 {{ $spice }}
                             </a>
                         @endforeach
@@ -88,14 +95,14 @@
                 <div>
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Sort By</h4>
                     <form method="GET" action="{{ route('shop.index') }}">
-                        @foreach(request()->except('sort', 'page') as $k => $v)
+                        @foreach(collect($filterParams)->except('sort') as $k => $v)
                             <input type="hidden" name="{{ $k }}" value="{{ $v }}">
                         @endforeach
                         <select name="sort" onchange="this.form.submit()" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                            <option value="popular" {{ request('sort') === 'popular' ? 'selected' : '' }}>Popular & Best Sellers</option>
-                            <option value="price_low" {{ request('sort') === 'price_low' ? 'selected' : '' }}>Price: Low to High</option>
-                            <option value="price_high" {{ request('sort') === 'price_high' ? 'selected' : '' }}>Price: High to Low</option>
-                            <option value="newest" {{ request('sort') === 'newest' ? 'selected' : '' }}>Newest Arrivals</option>
+                            <option value="popular" {{ $sort === 'popular' ? 'selected' : '' }}>Popular & Best Sellers</option>
+                            <option value="price_low" {{ $sort === 'price_low' ? 'selected' : '' }}>Price: Low to High</option>
+                            <option value="price_high" {{ $sort === 'price_high' ? 'selected' : '' }}>Price: High to Low</option>
+                            <option value="newest" {{ $sort === 'newest' ? 'selected' : '' }}>Newest Arrivals</option>
                         </select>
                     </form>
                 </div>
@@ -104,7 +111,7 @@
                 <div class="p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/60 border border-amber-200 text-center">
                     <i class="fa-solid fa-truck-fast text-2xl text-amber-700 mb-2"></i>
                     <h5 class="text-xs font-bold text-amber-950">Free Express Delivery</h5>
-                    <p class="text-[11px] text-amber-800/80 mt-1">On all domestic orders over ₹499 across India.</p>
+                    <p class="text-[11px] text-amber-800/80 mt-1">{{ $freeShippingLabel }}</p>
                 </div>
             </div>
         </aside>
@@ -126,7 +133,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                     @foreach($products as $product)
                         @php
-                            $defaultVar = $product->variants->where('is_default', true)->first() ?: $product->variants->first();
+                            $defaultVar = $product->variants->where('stock_quantity', '>', 0)->sortByDesc('is_default')->first() ?: $product->resolvedDefaultVariant();
                         @endphp
                         <div class="bg-white rounded-3xl p-5 border border-amber-100 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between relative group" id="shopCard-{{ $product->id }}">
                             
@@ -163,10 +170,10 @@
                                     <div class="flex flex-wrap gap-1.5">
                                         @foreach($product->variants as $variant)
                                             <button type="button" 
-                                                onclick="selectShopVariant({{ $product->id }}, {{ $variant->id }}, {{ $variant->effective_price }}, {{ $variant->price }})"
-                                                class="shop-var-btn-{{ $product->id }} px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all {{ $variant->id === $defaultVar->id ? 'bg-amber-700 text-white border-amber-700 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-amber-400' }}"
+                                                @disabled($variant->stock_quantity <= 0) onclick="selectShopVariant({{ $product->id }}, {{ $variant->id }}, {{ $variant->effective_price }}, {{ $variant->price }})"
+                                                class="shop-var-btn-{{ $product->id }} px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all {{ $defaultVar && $variant->id === $defaultVar->id ? 'bg-amber-700 text-white border-amber-700 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-amber-400' }}"
                                                 data-variant-id="{{ $variant->id }}">
-                                                {{ $variant->weight_value }}
+                                                {{ $variant->weight_value }}{{ $variant->stock_quantity <= 0 ? ' (Out of stock)' : '' }}
                                             </button>
                                         @endforeach
                                     </div>
@@ -178,9 +185,9 @@
                                 <div>
                                     <div class="flex items-baseline gap-1.5">
                                         <span class="text-lg font-extrabold text-amber-900">
-                                            ₹<span id="shopPrice-{{ $product->id }}">{{ number_format($defaultVar->effective_price, 2) }}</span>
+                                            ₹<span id="shopPrice-{{ $product->id }}">{{ number_format($defaultVar?->effective_price ?? 0, 2) }}</span>
                                         </span>
-                                        @if($defaultVar->sale_price && $defaultVar->sale_price < $defaultVar->price)
+                                        @if($defaultVar && $defaultVar->sale_price && $defaultVar->sale_price < $defaultVar->price)
                                             <span class="text-xs text-slate-400 line-through">
                                                 ₹<span id="shopStrike-{{ $product->id }}">{{ number_format($defaultVar->price, 2) }}</span>
                                             </span>
@@ -190,10 +197,10 @@
                                 </div>
 
                                 <button type="button" 
-                                    onclick="addToCart(selectedShopVariant[{{ $product->id }}] || {{ $defaultVar->id }})" 
+                                    @disabled(! $defaultVar || $defaultVar->stock_quantity <= 0) onclick="addToCart(selectedShopVariant[{{ $product->id }}] || {{ $defaultVar?->id ?? 0 }})" 
                                     class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-700 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white font-bold text-xs shadow-md shadow-amber-800/20 active:scale-95 transition-all flex items-center gap-1.5">
                                     <i class="fa-solid fa-cart-plus"></i>
-                                    <span>Add</span>
+                                    <span>{{ $defaultVar && $defaultVar->stock_quantity > 0 ? 'Add' : 'Out of Stock' }}</span>
                                 </button>
                             </div>
 

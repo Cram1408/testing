@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\JwtService;
+use App\Services\OtpService;
+use App\Support\PhoneNumber;
 use App\Support\ValidationRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,13 +16,19 @@ use Symfony\Component\HttpFoundation\Response;
 
 class JwtAuthController extends Controller
 {
-    public function __construct(protected JwtService $jwtService) {}
+    /** Bcrypt hash of a random string, for timing-equalised login failures. */
+    private const DUMMY_HASH = '$2y$12$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
+
+    public function __construct(protected JwtService $jwtService, protected OtpService $otpService) {}
 
     /**
      * User registration with JWT token generation.
      */
     public function register(Request $request): JsonResponse
     {
+        // BUG-051: canonical phone before validation/uniqueness checks.
+        $request->merge(['phone' => PhoneNumber::normalize((string) $request->input('phone'))]);
+
         $validated = $request->validate(
             array_merge(
                 ValidationRules::name(),
@@ -28,6 +36,8 @@ class JwtAuthController extends Controller
                     'email'    => ['required', 'email', 'max:100', 'unique:users,email'],
                     'password' => ['required', 'string', Password::defaults(), 'confirmed'],
                     'address'  => 'nullable|string|max:255',
+                    // BUG-032: same OTP proof as web registration.
+                    'otp'      => ['required', 'string'],
                 ],
                 ValidationRules::phone('phone', true, unique: true), // BUG-018
                 ValidationRules::addressFields(false),
@@ -36,12 +46,25 @@ class JwtAuthController extends Controller
             array_merge(ValidationRules::commonMessages(), [
                 'email.required'     => 'Email address is required.',
                 'email.email'        => 'Please provide a valid email address.',
-                'email.unique'       => 'An account with this email address already exists.',
+                // Generic: do not confirm the email is registered (BUG-056).
+                'email.unique'       => 'These details cannot be used. If you already have an account, please sign in or reset your password.',
+                'otp.required'       => 'Please verify your mobile number with the OTP sent to it.',
                 'password.required'  => 'Password is required.',
                 'password.min'       => 'Password must be at least 10 characters.',
                 'password.confirmed' => 'Password confirmation does not match.',
             ])
         );
+
+        // BUG-032: verify (and consume) the registration OTP for this
+        // exact phone before creating anything.
+        $otpResult = $this->otpService->verify($validated['phone'], $validated['otp'], 'registration');
+        if (! $otpResult['success']) {
+            return response()->json([
+                'status'  => 'error',
+                'code'    => 'otp_verification_failed',
+                'message' => $otpResult['message'],
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         $avatarPath = null;
         if ($request->hasFile('avatar')) {
@@ -61,7 +84,8 @@ class JwtAuthController extends Controller
             'city'              => $validated['city'] ?? null,
             'state'             => $validated['state'] ?? null,
             'postal_code'       => $validated['postal_code'] ?? null,
-            'email_verified_at' => now(),
+            // BUG-032: phone OTP does not verify the email address.
+            'email_verified_at' => null,
         ])->save();
 
         $tokenData = $this->jwtService->generateTokenPair($user);
@@ -89,7 +113,12 @@ class JwtAuthController extends Controller
 
         $user = User::where('email', strtolower($credentials['email']))->first();
 
-        if (! $user || ! $user->password || ! Hash::check($credentials['password'], $user->password)) {
+        // BUG-056: run a dummy hash check for unknown/passwordless
+        // accounts so response timing does not reveal existence.
+        $hash = ($user && $user->password) ? $user->password : self::DUMMY_HASH;
+        $passwordOk = Hash::check($credentials['password'], $hash);
+
+        if (! $user || ! $user->password || ! $passwordOk) {
             return response()->json([
                 'status'  => 'error',
                 'code'    => 'invalid_credentials',
@@ -192,9 +221,14 @@ class JwtAuthController extends Controller
         }
 
         // Also revoke refresh token if supplied in the request body
-        if ($request->has('refresh_token')) {
+        if ($request->filled('refresh_token')) {
             $this->jwtService->revoke($request->input('refresh_token'));
         }
+
+        // BUG-045: logout revokes ALL of the user's tokens/sessions, not
+        // just the ones the client volunteered — a stolen refresh token
+        // must not survive logout.
+        $request->user()?->revokeAllCredentials();
 
         return response()->json([
             'status'  => 'success',

@@ -5,6 +5,10 @@ namespace App\Http\Controllers;
 use Kreait\Firebase\JWT\Error\IdTokenVerificationFailed;
 use Kreait\Firebase\JWT\IdTokenVerifier;
 use App\Services\OtpService;
+use App\Support\FirebaseTokenGuard;
+use App\Support\OtpSessionProof;
+use App\Support\PhoneNumber;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -18,23 +22,31 @@ class OtpController extends Controller
      */
     public function send(Request $request)
     {
+        // BUG-051: accept +91/0-prefixed forms, store/compare canonical.
+        $request->merge(['phone' => PhoneNumber::normalize((string) $request->input('phone'))]);
         $request->validate([
             'phone'   => ['required', 'regex:/^[6-9]\d{9}$/'],
-            'purpose' => ['sometimes', 'in:registration,login,password_reset'],
+            'purpose' => ['sometimes', 'in:registration,login,password_reset,phone_change'],
         ]);
 
         $phone   = $request->input('phone');
         $purpose = $request->input('purpose', 'registration');
 
-        // For password reset, ensure account with this phone exists
-        if ($purpose === 'password_reset') {
-            $userExists = \App\Models\User::where('phone', $phone)->exists();
-            if (! $userExists) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No account found with this mobile number. Please check the number or register.',
-                ], 404);
-            }
+        if ($purpose === 'phone_change' && ! Auth::check()) {
+            return response()->json(['success' => false, 'message' => 'Please sign in first.'], 401);
+        }
+
+        // BUG-056: password-reset OTP send must not reveal whether the
+        // number is registered — identical response either way, but no
+        // OTP is actually created for unknown numbers.
+        if ($purpose === 'password_reset'
+            && ! \App\Models\User::where('phone', $phone)->exists()) {
+            return response()->json([
+                'success'    => true,
+                'message'    => "OTP sent to +91 {$phone}. Valid for 10 minutes.",
+                'expires_at' => now()->addMinutes(OtpService::EXPIRY_MINUTES)->toIso8601String(),
+                'cooldown'   => OtpService::RESEND_COOLDOWN,
+            ]);
         }
 
         if ($this->otpService->isOnCooldown($phone, $purpose)) {
@@ -75,10 +87,11 @@ class OtpController extends Controller
      */
     public function verify(Request $request)
     {
+        $request->merge(['phone' => PhoneNumber::normalize((string) $request->input('phone'))]);
         $request->validate([
             'phone'             => ['required', 'regex:/^[6-9]\d{9}$/'],
             'otp'               => ['nullable', 'string'],
-            'purpose'           => ['sometimes', 'in:registration,login,password_reset'],
+            'purpose'           => ['sometimes', 'in:registration,login,password_reset,phone_change'],
             'id_token'          => ['nullable', 'string'],
             // NOTE: 'firebase_verified' is intentionally NOT accepted here.
             // A boolean sent by the client is not proof of anything (BUG-004).
@@ -88,6 +101,10 @@ class OtpController extends Controller
         $phone   = $request->input('phone');
         $otp     = $request->input('otp');
         $purpose = $request->input('purpose', 'registration');
+
+        if ($purpose === 'phone_change' && ! Auth::check()) {
+            return response()->json(['success' => false, 'message' => 'Please sign in first.'], 401);
+        }
 
         // Firebase Phone Auth path: only when a real ID token is supplied.
         // The Blade views already obtain this token via
@@ -122,6 +139,16 @@ class OtpController extends Controller
             // for one number could be replayed for another.
             $tokenPhone = $verifiedToken->claims()->get('phone_number');
 
+            // BUG-057: fresh, phone-provider, single-use token only.
+            if (! FirebaseTokenGuard::passes($verifiedToken->claims(), 'phone', $request->input('id_token'))) {
+                Log::warning('Firebase OTP token freshness/provider/replay check failed for phone: ' . $phone);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid verification. Please try again.',
+                ], 401);
+            }
+
             if (! $tokenPhone || $this->normalizePhone((string) $tokenPhone) !== $phone) {
                 Log::warning('Firebase OTP token phone mismatch for phone: ' . $phone);
 
@@ -131,7 +158,7 @@ class OtpController extends Controller
                 ], 401);
             }
 
-            $request->session()->put("otp_verified_{$purpose}_{$phone}", true);
+            OtpSessionProof::grant($request->session(), $purpose, $phone);
 
             return response()->json([
                 'success' => true,
@@ -149,8 +176,8 @@ class OtpController extends Controller
         $result = $this->otpService->verify($phone, $otp, $purpose);
 
         if ($result['success']) {
-            // Store a session flag so the registration/update controller can trust the phone
-            $request->session()->put("otp_verified_{$purpose}_{$phone}", true);
+            // Timestamped, expiring proof (BUG-057)
+            OtpSessionProof::grant($request->session(), $purpose, $phone);
         }
 
         return response()->json($result, $result['success'] ? 200 : 422);

@@ -79,6 +79,27 @@ class Product extends Model
         return $query->where('is_active', true);
     }
 
+    /**
+     * BUG-048/049: what the storefront may show/sell — active product,
+     * in an active category, with at least one variant. Variant-less
+     * products used to 500 listing pages; inactive-category products
+     * stayed browsable/purchasable.
+     */
+    public function scopeStorefrontVisible($query)
+    {
+        return $query->where('is_active', true)
+            ->whereHas('category', fn ($q) => $q->where('is_active', true))
+            ->has('variants');
+    }
+
+    /** Null-safe default variant (null when the product has none). */
+    public function resolvedDefaultVariant(): ?ProductVariant
+    {
+        $variants = $this->relationLoaded('variants') ? $this->variants : $this->variants()->get();
+
+        return $variants->where('is_default', true)->first() ?: $variants->first();
+    }
+
     public function scopeFeatured($query)
     {
         return $query->where('is_featured', true);

@@ -126,7 +126,9 @@
         $announcementActive = \App\Services\SettingService::get('announcement_active', true);
         $announcementBadge  = \App\Services\SettingService::get('announcement_badge', "Dadi's Secret");
         $announcementText   = \App\Services\SettingService::get('announcement_text', "Sun-Dried Pickles in Kachi Ghani Mustard Oil & Royal Digestive Mukhwas");
-        $freeShippingMin    = \App\Services\SettingService::get('free_shipping_min', 499);
+        $freeShippingMin    = (float) \App\Services\SettingService::get('free_shipping_min', 499);
+        $navCategories      = \App\Models\Category::active()->orderBy('sort_order')->get();
+        $searchQuery        = is_string(request('q')) ? request('q') : '';
         $standardShippingFee = \App\Services\SettingService::get('standard_shipping_fee', 49);
         $supportPhone       = \App\Services\SettingService::get('support_phone', '+91 98765 43210');
     @endphp
@@ -144,7 +146,7 @@
                                 <span>{{ $announcementText }}</span>
                             </div>
                             <span class="text-amber-500/60">•</span>
-                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-truck-fast text-amber-300"></i> Free Delivery above ₹{{ $freeShippingMin }}</span>
+                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-truck-fast text-amber-300"></i> {{ $freeShippingMin > 0 ? 'Free Delivery above ₹' . rtrim(rtrim(number_format($freeShippingMin, 2), '0'), '.') : 'Free Delivery on all orders' }}</span>
                             <span class="text-amber-500/60">•</span>
                             <a href="{{ route('orders.track.index') }}" class="hover:text-amber-300 transition-colors inline-flex items-center gap-1 underline underline-offset-2">
                                 <i class="fa-solid fa-map-location-dot"></i> Track Order
@@ -192,14 +194,11 @@
                     <a href="{{ route('shop.index') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('shop.index') && !request('category') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         All Products
                     </a>
-                    <a href="{{ route('shop.category', 'traditional-pickles') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'traditional-pickles' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
-                        <span class="block">Achar</span>
-                        <span class="block whitespace-nowrap">(Pickles)</span>
+                    @foreach($navCategories->take(2) as $navCat)
+                    <a href="{{ route('shop.category', $navCat->slug) }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === $navCat->slug ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                        {{ $navCat->name }}
                     </a>
-                    <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === 'royal-mukhwas' ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
-                        <span class="block">Mukhwas</span>
-                        <span class="block whitespace-nowrap">(Mouth Freshener)</span>
-                    </a>
+                    @endforeach
                     <a href="{{ route('about') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('about') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Our Heritage
                     </a>
@@ -212,7 +211,7 @@
                 <div class="flex items-center gap-2 xl:gap-3 shrink-0">
                     <!-- Search Input (Tablet & Extra-Wide Desktop) -->
                     <form action="{{ route('shop.index') }}" method="GET" class="hidden md:flex lg:hidden 2xl:flex relative items-center w-44 2xl:w-56">
-                        <input type="text" name="q" value="{{ request('q') }}" placeholder="Search achar, saunf..." 
+                        <input type="text" name="q" value="{{ $searchQuery }}" placeholder="Search achar, saunf..." 
                             class="w-full bg-[#FFFDF9] border border-amber-200 rounded-full py-1.5 pl-9 pr-4 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 transition-all placeholder:text-slate-400">
                         <i class="fa-solid fa-magnifying-glass absolute left-3 text-slate-400 text-xs pointer-events-none"></i>
                     </form>
@@ -294,7 +293,7 @@
         <div id="desktopSearchBar" class="hidden lg:hidden border-t border-amber-100 bg-[#FFFDF9] px-4 sm:px-6 lg:px-8 py-3 shadow-sm">
             <form action="{{ route('shop.index') }}" method="GET" class="max-w-xl mx-auto relative flex items-center gap-2">
                 <div class="relative flex-1">
-                    <input id="desktopSearchInput" type="text" name="q" value="{{ request('q') }}" placeholder="Search pickles, mukhwas, spices..."
+                    <input id="desktopSearchInput" type="text" name="q" value="{{ $searchQuery }}" placeholder="Search pickles, mukhwas, spices..."
                         class="w-full bg-white border border-amber-200 rounded-full py-2 pl-10 pr-4 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 placeholder:text-slate-400">
                     <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-2.5 text-slate-400 text-xs pointer-events-none"></i>
                 </div>
@@ -310,15 +309,15 @@
         <!-- Mobile Navigation Menu -->
         <div id="mobileNavMenu" class="hidden lg:hidden border-t border-amber-100 bg-[#FFFDF9] px-4 pt-3 pb-5 space-y-2 shadow-lg">
             <form action="{{ route('shop.index') }}" method="GET" class="relative mb-3">
-                <input type="text" name="q" value="{{ request('q') }}" placeholder="Search achar, mukhwas..." 
+                <input type="text" name="q" value="{{ $searchQuery }}" placeholder="Search achar, mukhwas..." 
                     class="w-full bg-amber-50 border border-amber-200 rounded-xl py-2 pl-9 pr-4 text-xs font-medium focus:ring-2 focus:ring-amber-500">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
             </form>
             <a href="{{ route('home') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold {{ request()->routeIs('home') ? 'bg-amber-100 text-amber-800' : 'text-slate-700 hover:bg-amber-50' }}">Home</a>
             <a href="{{ route('shop.index') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">All Products</a>
-            <a href="{{ route('shop.category', 'traditional-pickles') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Achar (Pickles)</a>
-            <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Mukhwas (Mouth Freshener)</a>
-            <a href="{{ route('shop.category', 'sweet-pickles-murabba') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Chunda & Murabba</a>
+            @foreach($navCategories as $navCat)
+            <a href="{{ route('shop.category', $navCat->slug) }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">{{ $navCat->name }}</a>
+            @endforeach
             <a href="{{ route('about') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Our Heritage</a>
             <a href="{{ route('contact') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-amber-50">Contact Us</a>
             <a href="{{ route('orders.track.index') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-amber-800 bg-amber-50/70"><i class="fa-solid fa-map-location-dot mr-1"></i> Track Order</a>
@@ -497,12 +496,9 @@
                 <div class="space-y-3">
                     <h4 class="font-serif-heading text-sm font-bold text-amber-300 uppercase tracking-wider">Flavours</h4>
                     <ul class="space-y-2 text-xs text-amber-200/80">
-                        <li><a href="{{ route('shop.category', 'traditional-pickles') }}" class="hover:text-white transition-colors">Aam Ka Achar (Mango)</a></li>
-                        <li><a href="{{ route('shop.category', 'traditional-pickles') }}" class="hover:text-white transition-colors">Banarasi Lal Mirch</a></li>
-                        <li><a href="{{ route('shop.category', 'traditional-pickles') }}" class="hover:text-white transition-colors">Lahsun Ka Achar (Garlic)</a></li>
-                        <li><a href="{{ route('shop.category', 'sweet-pickles-murabba') }}" class="hover:text-white transition-colors">Gujarati Keri Chunda</a></li>
-                        <li><a href="{{ route('shop.category', 'royal-mukhwas') }}" class="hover:text-white transition-colors">Royal Panchratna Mukhwas</a></li>
-                        <li><a href="{{ route('shop.category', 'royal-mukhwas') }}" class="hover:text-white transition-colors">Calcutta Meetha Paan</a></li>
+                        @foreach($navCategories as $navCat)
+                        <li><a href="{{ route('shop.category', $navCat->slug) }}" class="hover:text-white transition-colors">{{ $navCat->name }}</a></li>
+                        @endforeach
                     </ul>
                 </div>
 

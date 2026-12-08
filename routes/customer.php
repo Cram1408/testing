@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/login', [CustomerAuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [CustomerAuthController::class, 'login'])->middleware('throttle:customer-login');
 Route::get('/register', [CustomerAuthController::class, 'showRegister'])->name('register');
-Route::post('/register', [CustomerAuthController::class, 'register']);
+Route::post('/register', [CustomerAuthController::class, 'register'])->middleware('throttle:customer-register'); // BUG-051
 Route::post('/logout', [CustomerAuthController::class, 'logout'])->name('logout');
 
 Route::get('/forgot-password', [ForgotPasswordController::class, 'showForgotForm'])->name('password.request');
@@ -20,8 +20,8 @@ Route::get('/reset-password/{token}', [ForgotPasswordController::class, 'showRes
 Route::post('/reset-password', [ForgotPasswordController::class, 'resetWithEmail'])->middleware('throttle:password-reset')->name('password.update');
 
 Route::get('/auth/google', [GoogleAuthController::class, 'redirectToGoogle'])->name('auth.google');
-Route::get('/auth/google/callback', [GoogleAuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
-Route::post('/auth/google/firebase', [GoogleAuthController::class, 'handleFirebaseLogin'])->name('auth.google.firebase');
+Route::get('/auth/google/callback', [GoogleAuthController::class, 'handleGoogleCallback'])->middleware('throttle:firebase-login')->name('auth.google.callback');
+Route::post('/auth/google/firebase', [GoogleAuthController::class, 'handleFirebaseLogin'])->middleware('throttle:firebase-login')->name('auth.google.firebase'); // BUG-013
 Route::post('/otp/send', [OtpController::class, 'send'])->middleware('throttle:otp-send')->name('otp.send');
 Route::post('/otp/verify', [OtpController::class, 'verify'])->middleware('throttle:otp-verify')->name('otp.verify');
 

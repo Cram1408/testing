@@ -21,6 +21,7 @@ class Order extends Model
         'postal_code',
         'subtotal',
         'shipping_fee',
+        'packaging_fee',
         'discount_amount',
         'coupon_code',
         'total_amount',
@@ -34,15 +35,59 @@ class Order extends Model
         'gateway_currency',
         'courier_name',
         'notes',
+        'expires_at',
+        'stock_released_at',
+        'idempotency_key_hash',
     ];
 
     protected $casts = [
         'subtotal' => 'decimal:2',
         'shipping_fee' => 'decimal:2',
+        'packaging_fee' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'total_amount' => 'decimal:2',
         'gateway_amount' => 'integer',
+        'expires_at' => 'datetime',
+        'stock_released_at' => 'datetime',
     ];
+
+    /**
+     * BUG-034 state machine for customer/payment actions. An order is
+     * payable only while it is still pending and unpaid (a failed
+     * attempt may be retried); delivered/shipped/cancelled/returned
+     * orders can never be paid, switched or cancelled back to life.
+     */
+    public function isPayable(): bool
+    {
+        return $this->payment_method !== 'cod'
+            && $this->order_status === 'pending'
+            && in_array($this->payment_status, ['pending', 'failed'], true)
+            && ! $this->isExpired();
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->expires_at !== null
+            && $this->expires_at->isPast()
+            && $this->payment_status !== 'paid'
+            && $this->order_status === 'pending';
+    }
+
+    /** Customer cancel: pre-shipment and not paid (BUG-034). */
+    public function isCancellable(): bool
+    {
+        return in_array($this->order_status, ['pending', 'processing'], true)
+            && in_array($this->payment_status, ['pending', 'failed'], true);
+    }
+
+    /** Switch-to-COD: same window as paying, online orders only. */
+    public function isSwitchableToCod(): bool
+    {
+        return $this->payment_method !== 'cod'
+            && $this->order_status === 'pending'
+            && in_array($this->payment_status, ['pending', 'failed'], true)
+            && ! $this->isExpired();
+    }
 
     public function user()
     {

@@ -19,9 +19,9 @@ class CartService
 
         $pruned = false;
         foreach ($rawCart as $variantId => $item) {
-            $variant = ProductVariant::with('product')->find($variantId);
+            $variant = ProductVariant::with('product.category')->find($variantId);
             // BUG-022: drop zero-stock (or inactive/missing) items instead of clamping to qty 1.
-            if (! $variant || ! $variant->product || ! $variant->product->is_active || $variant->stock_quantity <= 0) {
+            if (! $variant || ! $variant->product || ! $variant->product->is_active || ! $variant->product->category || ! $variant->product->category->is_active || $variant->stock_quantity <= 0) { // BUG-048 residual: inactive category too
                 unset($rawCart[$variantId]);
                 $pruned = true;
                 continue;
@@ -55,7 +55,12 @@ class CartService
      */
     public function add(int $variantId, int $quantity = 1): array
     {
-        $variant = ProductVariant::with('product')->findOrFail($variantId);
+        $variant = ProductVariant::with('product.category')->findOrFail($variantId);
+
+        if (! $variant->product || ! $variant->product->is_active
+            || ! $variant->product->category || ! $variant->product->category->is_active) {
+            return ['success' => false, 'message' => 'Sorry, this item is not available.'];
+        }
 
         if ($variant->stock_quantity <= 0) {
             return ['success' => false, 'message' => 'Sorry, this item is currently out of stock.'];
@@ -96,11 +101,12 @@ class CartService
             return $this->remove($variantId);
         }
 
-        $variant = ProductVariant::find($variantId);
-        if (!$variant) {
+        $variant = ProductVariant::with('product.category')->find($variantId);
+        if (!$variant || ! $variant->product || ! $variant->product->is_active
+            || ! $variant->product->category || ! $variant->product->category->is_active) {
             unset($cart[$variantId]);
             session()->put('cart', $cart);
-            return ['success' => false, 'message' => 'Product variant not found.'];
+            return ['success' => false, 'message' => 'This item is not available.'];
         }
 
         $allowedQty = min($quantity, $variant->stock_quantity);
@@ -164,7 +170,7 @@ class CartService
         $freeThreshold = (float) SettingService::get('free_shipping_min', self::FREE_SHIPPING_THRESHOLD);
         $standardFee = (float) SettingService::get('standard_shipping_fee', self::STANDARD_SHIPPING_FEE);
 
-        if ($subtotal <= 0 || $subtotal >= $freeThreshold) {
+        if ($subtotal <= 0 || $freeThreshold <= 0 || $subtotal >= $freeThreshold) {
             return 0.00;
         }
         return $standardFee;
@@ -173,9 +179,19 @@ class CartService
     /**
      * Get grand total
      */
+    /** BUG-061: admin-configured packaging charge, actually applied. */
+    public function getPackagingFee(): float
+    {
+        if ($this->getSubtotal() <= 0) {
+            return 0.0;
+        }
+
+        return round(max(0, (float) SettingService::get('packaging_charge', 0)), 2);
+    }
+
     public function getTotal(): float
     {
-        return round($this->getSubtotal() + $this->getShippingFee(), 2);
+        return round($this->getSubtotal() + $this->getShippingFee() + $this->getPackagingFee(), 2);
     }
 
     /**

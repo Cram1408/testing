@@ -126,15 +126,17 @@ class AdminAuditFixesTest extends TestCase
         $order = $this->makeOrder();
         $customersAdmin = $this->makeAdmin(['customers']);
 
+        // BUG-060: not-yours and unknown orders are the same 404
+        // (no existence oracle); access is still denied.
         $this->actingAs($customersAdmin)
             ->get('/order-confirmed/' . $order->order_number)
-            ->assertForbidden();
+            ->assertNotFound();
         $this->actingAs($customersAdmin)
             ->get('/orders/' . $order->order_number . '/invoice')
-            ->assertForbidden();
+            ->assertNotFound();
         $this->actingAs($customersAdmin)
             ->post('/payment/' . $order->order_number . '/cancel')
-            ->assertForbidden();
+            ->assertNotFound();
     }
 
     public function test_deactivated_account_gets_no_jwt_and_existing_token_is_rejected(): void

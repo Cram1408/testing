@@ -132,10 +132,8 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Full Name *</label>
                 <input type="text" name="name" required value="{{ old('name', $user->name) }}"
-                    pattern="^[A-Za-z\s]+$"
-                    title="Only alphabetic characters and spaces are allowed"
+                    title="Letters, spaces, apostrophes and hyphens are allowed"
                     placeholder="e.g. Aarav Sharma"
-                    oninput="this.value = this.value.replace(/[^A-Za-z\s]/g, '')"
                     class="w-full bg-slate-50 border @error('name') border-rose-400 ring-1 ring-rose-400 @else border-slate-200 @enderror rounded-xl p-3 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                 @error('name') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
             </div>
@@ -155,7 +153,7 @@
                     <div class="flex items-center bg-slate-100 border border-slate-200 rounded-xl px-3 text-xs font-semibold text-slate-600 shrink-0">
                         🇮🇳 +91
                     </div>
-                    <input type="tel" name="phone" value="{{ old('phone', $user->phone) }}" placeholder="10-digit mobile number"
+                    <input type="tel" name="phone" id="profilePhoneInput" value="{{ old('phone', $user->phone) }}" placeholder="10-digit mobile number"
                         maxlength="10"
                         inputmode="numeric"
                         pattern="^\d{10}$"
@@ -164,6 +162,14 @@
                         class="flex-1 bg-slate-50 border @error('phone') border-rose-400 ring-1 ring-rose-400 @else border-slate-200 @enderror rounded-xl p-3 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                 </div>
                 @error('phone') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
+                {{-- BUG-051: changing the phone needs OTP proof for the new number --}}
+                <div class="flex gap-2 mt-2">
+                    <button type="button" id="phoneOtpSendBtn" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">Send OTP to new number</button>
+                    <input type="text" id="phoneOtpInput" maxlength="6" inputmode="numeric" placeholder="6-digit OTP"
+                        class="w-28 bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-semibold">
+                    <button type="button" id="phoneOtpVerifyBtn" class="px-3 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-[11px] font-bold text-white">Verify</button>
+                </div>
+                <p id="phoneOtpMsg" class="text-[11px] mt-1 text-slate-500"></p>
             </div>
 
             {{-- Default Address --}}
@@ -179,10 +185,8 @@
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">City</label>
                     <input type="text" name="city" value="{{ old('city', $user->city) }}"
-                        pattern="^[A-Za-z\s]+$"
-                        title="Only alphabetic characters and spaces are allowed"
+                        title="Letters, spaces, apostrophes and hyphens are allowed"
                         placeholder="e.g. Mumbai"
-                        oninput="this.value = this.value.replace(/[^A-Za-z\s]/g, '')"
                         class="w-full bg-slate-50 border @error('city') border-rose-400 ring-1 ring-rose-400 @else border-slate-200 @enderror rounded-xl p-3 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                     @error('city') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
                 </div>
@@ -204,10 +208,8 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">State</label>
                 <input type="text" name="state" value="{{ old('state', $user->state) }}"
-                    pattern="^[A-Za-z\s]+$"
-                    title="Only alphabetic characters and spaces are allowed"
+                    title="Letters, spaces, apostrophes and hyphens are allowed"
                     placeholder="e.g. Maharashtra"
-                    oninput="this.value = this.value.replace(/[^A-Za-z\s]/g, '')"
                     class="w-full bg-slate-50 border @error('state') border-rose-400 ring-1 ring-rose-400 @else border-slate-200 @enderror rounded-xl p-3 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                 @error('state') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
             </div>
@@ -324,6 +326,25 @@
         }
         if (btnText) btnText.textContent = 'Upload New';
     }
+
+    // BUG-051: OTP verification for phone change
+    (function () {
+        const csrf = document.querySelector('input[name="_token"]')?.value;
+        const msg = document.getElementById('phoneOtpMsg');
+        const phone = () => document.getElementById('profilePhoneInput').value;
+        async function call(url, body) {
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf }, body: JSON.stringify(body) });
+            return res.json();
+        }
+        document.getElementById('phoneOtpSendBtn')?.addEventListener('click', async () => {
+            const data = await call('{{ route("otp.send") }}', { phone: phone(), purpose: 'phone_change' });
+            msg.textContent = data.message + (data.dev_otp ? ' Demo OTP: ' + data.dev_otp : '');
+        });
+        document.getElementById('phoneOtpVerifyBtn')?.addEventListener('click', async () => {
+            const data = await call('{{ route("otp.verify") }}', { phone: phone(), otp: document.getElementById('phoneOtpInput').value, purpose: 'phone_change' });
+            msg.textContent = data.success ? 'New number verified. Now save your profile.' : data.message;
+        });
+    })();
 </script>
 @endpush
 

@@ -44,6 +44,13 @@ class SettingController extends Controller
             'new_coupon_type'       => 'nullable|in:percentage,flat',
             'new_coupon_val'        => 'nullable|numeric|min:1|max:100000',
             'new_coupon_min'        => 'nullable|numeric|min:0|max:1000000',
+            // BUG-041 coupon abuse controls (all optional).
+            'new_coupon_expires_at' => 'nullable|date',
+            'new_coupon_usage_limit' => 'nullable|integer|min:0|max:1000000',
+            'new_coupon_per_customer_limit' => 'nullable|integer|min:0|max:1000',
+            'new_coupon_max_discount' => 'nullable|numeric|min:0|max:1000000',
+            'new_coupon_first_order_only' => 'nullable|boolean',
+            'packaging_charge'      => 'nullable|numeric|min:0|max:100000',
         ]);
 
         $settingsData = [
@@ -62,6 +69,7 @@ class SettingController extends Controller
             'announcement_text'     => $validated['announcement_text'] ?? '',
             'enable_cod'            => $request->boolean('enable_cod'),
             'enable_online_upi'     => $request->boolean('enable_online_upi'),
+            'packaging_charge'      => (float) ($validated['packaging_charge'] ?? SettingService::get('packaging_charge', 0)),
         ];
 
         // BUG-062: a partly-filled new coupon is a clean 422 (it used
@@ -112,6 +120,13 @@ class SettingController extends Controller
                 'min_order'     => (float) ($validated['new_coupon_min'] ?? 0),
                 'is_active'     => true,
                 'description'   => ($type === 'percentage' ? $value . '% off' : 'Flat ₹' . $value . ' off'),
+                // BUG-041: blank per-customer limit defaults to 1 in
+                // CouponService; explicit 0 means unlimited.
+                'expires_at'         => $validated['new_coupon_expires_at'] ?? null,
+                'usage_limit'        => isset($validated['new_coupon_usage_limit']) ? (int) $validated['new_coupon_usage_limit'] : null,
+                'per_customer_limit' => isset($validated['new_coupon_per_customer_limit']) ? (int) $validated['new_coupon_per_customer_limit'] : null,
+                'first_order_only'   => $request->boolean('new_coupon_first_order_only'),
+                'max_discount'       => isset($validated['new_coupon_max_discount']) ? (float) $validated['new_coupon_max_discount'] : null,
             ];
             $settingsData['coupons'] = $currentCoupons;
         }

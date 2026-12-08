@@ -42,7 +42,7 @@
             </div>
             <div class="w-full sm:w-48 bg-slate-100 rounded-full h-2.5 overflow-hidden shrink-0">
                 <div class="bg-gradient-to-r from-amber-500 to-emerald-600 h-2.5 rounded-full transition-all duration-300" 
-                     style="width: {{ min(100, max(0, ($subtotal / $freeShippingThreshold) * 100)) }}%"></div>
+                     style="width: {{ $freeShippingThreshold > 0 ? min(100, max(0, ($subtotal / $freeShippingThreshold) * 100)) : 100 }}%"></div>
             </div>
         </div>
 
@@ -127,9 +127,15 @@
                             {{ $shipping == 0 ? 'FREE' : '₹' . number_format($shipping, 2) }}
                         </span>
                     </div>
+                    @if(($packaging ?? 0) > 0)
                     <div class="flex justify-between text-slate-600 font-medium">
-                        <span>Taxes (GST)</span>
-                        <span class="font-bold text-emerald-700">Included</span>
+                        <span>Packaging</span>
+                        <span class="font-bold text-slate-900">₹{{ number_format($packaging, 2) }}</span>
+                    </div>
+                    @endif
+                    <div class="flex justify-between text-slate-600 font-medium">
+                        <span>Taxes</span>
+                        <span class="font-bold text-slate-900">No separate tax added</span>
                     </div>
                 </div>
 
@@ -140,7 +146,7 @@
 
                 <form method="GET" action="{{ route('checkout.index') }}" class="space-y-2">
                     <label class="text-xs font-bold text-slate-900 block">Coupon Code</label>
-                    <input type="text" name="coupon_code" placeholder="e.g. WELCOME10" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono font-bold uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <input type="text" name="coupon_code" placeholder="Enter coupon code" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono font-bold uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                     <button type="submit" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-800 hover:to-amber-950 text-white font-bold text-sm shadow-xl shadow-amber-900/20 active:scale-95 transition-all flex items-center justify-center gap-2">
                     <span>Proceed to Checkout</span>
                     <i class="fa-solid fa-arrow-right text-xs"></i>

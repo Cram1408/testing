@@ -22,8 +22,9 @@ class CartController extends Controller
         $total = $this->cartService->getTotal();
         $freeShippingRemaining = $this->cartService->getFreeShippingRemaining();
         $freeShippingThreshold = $this->cartService->getFreeShippingThreshold(); // BUG-021
+        $packaging = $this->cartService->getPackagingFee(); // BUG-061
 
-        return view('cart.index', compact('items', 'subtotal', 'shipping', 'total', 'freeShippingRemaining', 'freeShippingThreshold'));
+        return view('cart.index', compact('items', 'subtotal', 'shipping', 'packaging', 'total', 'freeShippingRemaining', 'freeShippingThreshold'));
     }
 
     public function add(Request $request)
@@ -87,6 +88,7 @@ class CartController extends Controller
             'count' => $this->cartService->getCount(),
             'subtotal' => $this->cartService->getSubtotal(),
             'shipping' => $this->cartService->getShippingFee(),
+            'packaging' => $this->cartService->getPackagingFee(),
             'total' => $this->cartService->getTotal(),
             'free_remaining' => $this->cartService->getFreeShippingRemaining(),
             'free_threshold' => $this->cartService->getFreeShippingThreshold(), // BUG-021

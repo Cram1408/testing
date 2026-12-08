@@ -25,13 +25,13 @@
 
                 <!-- Action CTAs -->
                 <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
-                    <a href="{{ route('shop.category', 'traditional-pickles') }}" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-800 hover:to-amber-950 text-white font-bold text-sm shadow-xl shadow-amber-900/20 hover:shadow-2xl hover:-translate-y-0.5 transition-all text-center flex items-center justify-center gap-2 group">
-                        <span>Shop Pickles (Achar)</span>
+                    <a href="{{ isset($categories[0]) ? route('shop.category', $categories[0]->slug) : route('shop.index') }}" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-800 hover:to-amber-950 text-white font-bold text-sm shadow-xl shadow-amber-900/20 hover:shadow-2xl hover:-translate-y-0.5 transition-all text-center flex items-center justify-center gap-2 group">
+                        <span>Shop {{ $categories[0]->name ?? 'All Products' }}</span>
                         <i class="fa-solid fa-arrow-right text-xs group-hover:translate-x-1 transition-transform"></i>
                     </a>
-                    <a href="{{ route('shop.category', 'royal-mukhwas') }}" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-sm shadow-xs transition-all text-center flex items-center justify-center gap-2">
+                    <a href="{{ isset($categories[2]) ? route('shop.category', $categories[2]->slug) : route('shop.index') }}" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-sm shadow-xs transition-all text-center flex items-center justify-center gap-2">
                         <i class="fa-solid fa-leaf text-amber-700"></i>
-                        <span>Explore Royal Mukhwas</span>
+                        <span>Explore {{ $categories[2]->name ?? 'All Products' }}</span>
                     </a>
                 </div>
 
@@ -149,7 +149,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             @foreach($bestsellers as $product)
                 @php
-                    $defaultVar = $product->variants->where('is_default', true)->first() ?: $product->variants->first();
+                    $defaultVar = $product->variants->where('stock_quantity', '>', 0)->sortByDesc('is_default')->first() ?: $product->resolvedDefaultVariant();
                 @endphp
                 <div class="bg-white rounded-3xl p-5 border border-amber-100 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between relative group" id="productCard-{{ $product->id }}">
                     
@@ -186,10 +186,10 @@
                             <div class="flex flex-wrap gap-1.5">
                                 @foreach($product->variants as $variant)
                                     <button type="button" 
-                                        onclick="selectCardVariant({{ $product->id }}, {{ $variant->id }}, {{ $variant->effective_price }}, {{ $variant->price }}, @js($variant->sku))"
-                                        class="variant-btn-{{ $product->id }} px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all {{ $variant->id === $defaultVar->id ? 'bg-amber-700 text-white border-amber-700 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-amber-400' }}"
+                                        @disabled($variant->stock_quantity <= 0) onclick="selectCardVariant({{ $product->id }}, {{ $variant->id }}, {{ $variant->effective_price }}, {{ $variant->price }}, @js($variant->sku))"
+                                        class="variant-btn-{{ $product->id }} px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all {{ $defaultVar && $variant->id === $defaultVar->id ? 'bg-amber-700 text-white border-amber-700 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-amber-400' }}"
                                         data-variant-id="{{ $variant->id }}">
-                                        {{ $variant->weight_value }}
+                                        {{ $variant->weight_value }}{{ $variant->stock_quantity <= 0 ? ' (Out of stock)' : '' }}
                                     </button>
                                 @endforeach
                             </div>
@@ -201,9 +201,9 @@
                         <div>
                             <div class="flex items-baseline gap-1.5">
                                 <span class="text-lg font-extrabold text-amber-900">
-                                    ₹<span id="priceDisplay-{{ $product->id }}">{{ number_format($defaultVar->effective_price, 2) }}</span>
+                                    ₹<span id="priceDisplay-{{ $product->id }}">{{ number_format($defaultVar?->effective_price ?? 0, 2) }}</span>
                                 </span>
-                                @if($defaultVar->sale_price && $defaultVar->sale_price < $defaultVar->price)
+                                @if($defaultVar && $defaultVar->sale_price && $defaultVar->sale_price < $defaultVar->price)
                                     <span class="text-xs text-slate-400 line-through">
                                         ₹<span id="strikeDisplay-{{ $product->id }}">{{ number_format($defaultVar->price, 2) }}</span>
                                     </span>
@@ -214,10 +214,10 @@
 
                         <button type="button" 
                             id="addBtn-{{ $product->id }}"
-                            onclick="addToCart(currentSelectedVariant[{{ $product->id }}] || {{ $defaultVar->id }})" 
+                            @disabled(! $defaultVar || $defaultVar->stock_quantity <= 0) onclick="addToCart(currentSelectedVariant[{{ $product->id }}] || {{ $defaultVar?->id ?? 0 }})" 
                             class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-700 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white font-bold text-xs shadow-md shadow-amber-800/20 active:scale-95 transition-all flex items-center gap-1.5">
                             <i class="fa-solid fa-cart-plus"></i>
-                            <span>Add</span>
+                            <span>{{ $defaultVar && $defaultVar->stock_quantity > 0 ? 'Add' : 'Out of Stock' }}</span>
                         </button>
                     </div>
 
@@ -352,7 +352,7 @@
     <div class="max-w-4xl mx-auto px-4 relative z-10 space-y-4">
         <span class="inline-block px-3 py-1 rounded-full bg-amber-600/40 text-amber-300 text-xs font-bold uppercase tracking-wider">Fast Nationwide Shipping</span>
         <h2 class="font-serif-heading text-3xl sm:text-4xl font-extrabold">Ready to Taste True Indian Heritage?</h2>
-        <p class="text-amber-200/80 text-sm max-w-xl mx-auto">Get free shipping on orders above ₹499. Fresh small-batch pickles dispatched in tamper-proof glass packaging.</p>
+        <p class="text-amber-200/80 text-sm max-w-xl mx-auto">{{ $freeShippingMin > 0 ? 'Get free shipping on orders above ₹' . rtrim(rtrim(number_format($freeShippingMin, 2), '0'), '.') . '.' : 'Get free shipping on all orders.' }} Fresh small-batch pickles dispatched in tamper-proof glass packaging.</p>
         <div class="pt-3">
             <a href="{{ route('shop.index') }}" class="inline-block px-8 py-3.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-xl hover:shadow-2xl transition-all">
                 Explore All Products Now

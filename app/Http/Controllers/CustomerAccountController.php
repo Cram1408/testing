@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Support\OtpSessionProof;
+use App\Support\PhoneNumber;
 use App\Support\ValidationRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,6 +43,11 @@ class CustomerAccountController extends Controller
     {
         $user = Auth::user();
 
+        // BUG-051: canonical phone before validation/uniqueness checks.
+        if ($request->has('phone')) {
+            $request->merge(['phone' => PhoneNumber::normalize((string) $request->input('phone'))]);
+        }
+
         $validated = $request->validate(
             array_merge(
                 ValidationRules::name(),
@@ -52,6 +59,17 @@ class CustomerAccountController extends Controller
             ),
             ValidationRules::commonMessages()
         );
+
+        // BUG-051: the phone is the OTP-reset identity, so changing it
+        // requires OTP proof for the NEW number (single-use, expiring).
+        $newPhone = $validated['phone'] ?? null;
+        if ($newPhone !== null && $newPhone !== PhoneNumber::normalize($user->phone)) {
+            if (! OtpSessionProof::consume($request->session(), 'phone_change', $newPhone)) {
+                return back()->withInput()->withErrors([
+                    'phone' => 'Please verify your new mobile number with OTP before changing it.',
+                ]);
+            }
+        }
 
         if ($request->hasFile('avatar')) {
             $this->deleteStoredAvatar($user->avatar);

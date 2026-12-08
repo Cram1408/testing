@@ -32,6 +32,16 @@ return new class extends Migration
 
     public function down(): void
     {
+        // BUG-064: drop indexes first — SQLite cannot drop an indexed column.
+        $indexes = Schema::getIndexListing('orders');
+        Schema::table('orders', function (Blueprint $table) use ($indexes) {
+            if (in_array('orders_gateway_payment_id_unique', $indexes, true)) {
+                $table->dropUnique(['gateway_payment_id']);
+            }
+            if (in_array('orders_gateway_order_id_index', $indexes, true)) {
+                $table->dropIndex(['gateway_order_id']);
+            }
+        });
         Schema::table('orders', function (Blueprint $table) {
             foreach (['gateway_order_id', 'gateway_payment_id', 'gateway_amount', 'gateway_currency'] as $column) {
                 if (Schema::hasColumn('orders', $column)) {
