@@ -11,8 +11,9 @@
 </div>
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-    <form action="{{ route('checkout.process') }}" method="POST" id="checkoutForm">
+    <form action="{{ route('checkout.process') }}" method="POST" id="checkoutForm" onsubmit="var b=this.querySelector('button[type=submit]'); if(b){b.disabled=true;}">
         @csrf
+        <input type="hidden" name="idempotency_token" value="{{ $idempotencyToken ?? '' }}">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
             <!-- Left Column: Shipping & Payment Details -->
@@ -33,7 +34,7 @@
                             <input type="text" name="customer_name" required 
                                 value="{{ old('customer_name', $user->name ?? '') }}" 
                                 placeholder="e.g. Aarav Sharma" 
-                                pattern="^[A-Za-z\s]+$"
+                                pattern="^[A-Za-z][A-Za-z\s'.-]*$"
                                 title="Only alphabetic characters and spaces allowed"
                                 oninput="this.value = this.value.replace(/[^A-Za-z\s]/g, '')"
                                 class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
@@ -77,7 +78,7 @@
                             <input type="text" name="city" required 
                                 value="{{ old('city', $user->city ?? '') }}" 
                                 placeholder="e.g. Mumbai" 
-                                pattern="^[A-Za-z\s]+$"
+                                pattern="^[A-Za-z][A-Za-z\s'.-]*$"
                                 title="Only alphabetic characters and spaces allowed"
                                 oninput="this.value = this.value.replace(/[^A-Za-z\s]/g, '')"
                                 class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
@@ -89,7 +90,7 @@
                             <input type="text" name="state" required 
                                 value="{{ old('state', $user->state ?? '') }}" 
                                 placeholder="e.g. Maharashtra" 
-                                pattern="^[A-Za-z\s]+$"
+                                pattern="^[A-Za-z][A-Za-z\s'.-]*$"
                                 title="Only alphabetic characters and spaces allowed"
                                 oninput="this.value = this.value.replace(/[^A-Za-z\s]/g, '')"
                                 class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
@@ -103,7 +104,7 @@
                                 placeholder="e.g. 400053" 
                                 maxlength="6"
                                 inputmode="numeric"
-                                pattern="^\d{6}$"
+                                pattern="^[1-9]\d{5}$"
                                 title="Must be exactly 6 digits"
                                 oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
                                 class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
@@ -223,9 +224,15 @@
                         <span class="font-bold">− ₹{{ number_format($discount, 2) }}</span>
                     </div>
                     @endif
+                    @if(($packaging ?? 0) > 0)
                     <div class="flex justify-between">
-                        <span>GST / Taxes</span>
-                        <span class="font-bold text-emerald-700">Included</span>
+                        <span>Packaging</span>
+                        <span class="font-bold text-slate-900">₹{{ number_format($packaging, 2) }}</span>
+                    </div>
+                    @endif
+                    <div class="flex justify-between">
+                        <span>Taxes</span>
+                        <span class="font-bold text-slate-900">No separate tax added</span>
                     </div>
                 </div>
 
@@ -237,7 +244,7 @@
                 <!-- Coupon (BUG-015) -->
                 <div>
                     <label class="text-xs font-bold text-slate-900 block mb-1.5">Coupon Code</label>
-                    <input type="text" name="coupon_code" value="{{ old('coupon_code', $couponCode ?? '') }}" placeholder="e.g. WELCOME10" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono font-bold uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <input type="text" name="coupon_code" value="{{ old('coupon_code', $couponCode ?? '') }}" placeholder="Enter coupon code" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono font-bold uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                     @if(!empty($couponError)) <p class="text-rose-600 text-[11px] mt-1">{{ $couponError }}</p> @endif
                     @error('coupon_code') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
                     <p class="text-[10px] text-slate-400 mt-1">Discount is validated and applied when you place the order.</p>

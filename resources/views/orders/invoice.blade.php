@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tax Invoice #{{ $order->order_number }} - AchaarG</title>
+    <title>Invoice #{{ $order->order_number }} - AchaarG</title>
 
     {{-- Fonts & Icons --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -140,14 +140,14 @@
                 <div>
                     <h1 class="font-serif-heading text-2xl sm:text-3xl font-bold text-amber-950 tracking-tight leading-none">AchaarG</h1>
                     <p class="text-[11px] font-bold text-amber-800 uppercase tracking-widest mt-1">Authentic Handcrafted Pickles & Royal Mukhwas</p>
-                    <p class="text-[11px] text-slate-500 mt-1">AchaarG Foods Pvt. Ltd. • Registered FSSAI & GST Compliant</p>
+                    <p class="text-[11px] text-slate-500 mt-1">{{ \App\Services\SettingService::get('store_name', 'AchaarG') }}</p>
                 </div>
             </div>
 
             <!-- Tax Invoice Badge -->
             <div class="text-left sm:text-right">
                 <span class="inline-block px-3 py-1 bg-amber-800 text-white text-[11px] font-extrabold uppercase tracking-wider rounded-md">
-                    Tax Invoice / Cash Memo
+                    Invoice / Cash Memo
                 </span>
                 <p class="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mt-1.5">Original for Recipient</p>
                 <p class="font-mono font-extrabold text-sm text-slate-900 mt-1">INV-{{ strtoupper(str_replace('ORD-', '', $order->order_number)) }}</p>
@@ -159,12 +159,17 @@
             <!-- Sold By Details -->
             <div class="space-y-1">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Sold By / Registered Office:</span>
-                <p class="font-bold text-slate-900 text-sm">AchaarG Foods Private Limited</p>
-                <p class="text-slate-600">Shop No. 12, Heritage Spice Market, Old Heritage Quarter</p>
-                <p class="text-slate-600">Jaipur, Rajasthan - 302001, India</p>
-                <p class="text-slate-700 font-mono text-[11px] pt-1"><strong>GSTIN:</strong> 08AABCA1234F1Z8 • <strong>State:</strong> Rajasthan (08)</p>
-                <p class="text-slate-500 text-[11px]"><strong>FSSAI Lic:</strong> 12224026000341 • <strong>CIN:</strong> U15400RJ2024PTC081234</p>
-                <p class="text-slate-500 text-[11px]"><strong>Email:</strong> care@swaddesi.com • <strong>Phone:</strong> +91 98765 43210</p>
+                <p class="font-bold text-slate-900 text-sm">{{ \App\Services\SettingService::get('store_name', 'AchaarG') }}</p>
+                <p class="text-slate-600">{{ \App\Services\SettingService::get('store_address', '') }}</p>
+                {{-- BUG-038: GSTIN/FSSAI shown only when Ram has configured
+                     the real values; no fabricated identifiers. --}}
+                @if(\App\Services\SettingService::get('gstin_number'))
+                <p class="text-slate-700 font-mono text-[11px] pt-1"><strong>GSTIN:</strong> {{ \App\Services\SettingService::get('gstin_number') }}</p>
+                @endif
+                @if(\App\Services\SettingService::get('fssai_number'))
+                <p class="text-slate-500 text-[11px]"><strong>FSSAI Lic:</strong> {{ \App\Services\SettingService::get('fssai_number') }}</p>
+                @endif
+                <p class="text-slate-500 text-[11px]"><strong>Email:</strong> {{ \App\Services\SettingService::get('support_email', '') }} • <strong>Phone:</strong> {{ \App\Services\SettingService::get('support_phone', '') }}</p>
             </div>
 
             <!-- Invoice & Order Metadata -->
@@ -254,20 +259,13 @@
                     <tr class="bg-slate-100 text-slate-700 uppercase text-[10px] font-extrabold border-y border-slate-300">
                         <th class="py-2.5 px-3 text-center w-10">#</th>
                         <th class="py-2.5 px-3">Item Description</th>
-                        <th class="py-2.5 px-3 text-center">HSN Code</th>
                         <th class="py-2.5 px-3 text-center">Pack / Weight</th>
                         <th class="py-2.5 px-3 text-right">Unit Price</th>
                         <th class="py-2.5 px-3 text-center">Qty</th>
-                        <th class="py-2.5 px-3 text-center">GST</th>
                         <th class="py-2.5 px-3 text-right">Total Amount</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200">
-                    @php
-                        $totalTaxCalculated = round($order->total_amount * 0.05 / 1.05, 2);
-                        $cgst = round($totalTaxCalculated / 2, 2);
-                        $sgst = round($totalTaxCalculated / 2, 2);
-                    @endphp
                     @foreach($order->items as $index => $item)
                         <tr class="hover:bg-slate-50/50">
                             <td class="py-3 px-3 text-center text-slate-400 font-bold">{{ $index + 1 }}</td>
@@ -275,11 +273,9 @@
                                 <p class="font-bold text-slate-900">{{ $item->product_name }}</p>
                                 <p class="text-[10px] text-slate-400">Sun-cured traditional authentic recipe</p>
                             </td>
-                            <td class="py-3 px-3 text-center font-mono text-slate-500">2001</td>
                             <td class="py-3 px-3 text-center font-semibold text-slate-700">{{ $item->variant_weight }}</td>
                             <td class="py-3 px-3 text-right font-mono text-slate-700">₹{{ number_format($item->unit_price, 2) }}</td>
                             <td class="py-3 px-3 text-center font-bold text-slate-900">{{ $item->quantity }}</td>
-                            <td class="py-3 px-3 text-center text-slate-600 font-medium">5%</td>
                             <td class="py-3 px-3 text-right font-mono font-bold text-slate-900">₹{{ number_format($item->total_price, 2) }}</td>
                         </tr>
                     @endforeach
@@ -296,28 +292,12 @@
                     <p class="font-serif-heading font-bold text-slate-900 text-sm">{{ $order->amount_in_words }}</p>
                 </div>
 
-                {{-- Tax Breakdown Table --}}
-                <div class="border border-slate-200 rounded-xl overflow-hidden text-[11px]">
-                    <div class="bg-slate-100 px-3 py-1.5 font-bold text-slate-700 uppercase text-[9px] tracking-wider border-b border-slate-200 flex justify-between">
-                        <span>Tax Classification</span>
-                        <span>Rate</span>
-                        <span>Tax Amount</span>
-                    </div>
-                    <div class="px-3 py-1.5 flex justify-between text-slate-600 border-b border-slate-100">
-                        <span>Central GST (CGST)</span>
-                        <span>2.5%</span>
-                        <span class="font-mono">₹{{ number_format($cgst, 2) }}</span>
-                    </div>
-                    <div class="px-3 py-1.5 flex justify-between text-slate-600 border-b border-slate-100">
-                        <span>State GST (SGST / UTGST)</span>
-                        <span>2.5%</span>
-                        <span class="font-mono">₹{{ number_format($sgst, 2) }}</span>
-                    </div>
-                    <div class="px-3 py-1.5 flex justify-between font-bold text-slate-800 bg-slate-50">
-                        <span>Total Tax Amount (Included)</span>
-                        <span>5.0%</span>
-                        <span class="font-mono">₹{{ number_format($totalTaxCalculated, 2) }}</span>
-                    </div>
+                {{-- BUG-038: no GST rate is configured in this store, so
+                     no GST amount is calculated or claimed here. Ram to
+                     confirm the GST model/rates before any tax invoice
+                     wording returns. --}}
+                <div class="border border-slate-200 rounded-xl px-3 py-2 text-[11px] text-slate-600">
+                    No separate tax amount has been added to this total.
                 </div>
 
                 <p class="text-[10px] text-slate-400">
@@ -343,17 +323,19 @@
                         <span class="font-mono">-₹{{ number_format($order->discount_amount, 2) }}</span>
                     </div>
                 @endif
+                @if(($order->packaging_fee ?? 0) > 0)
                 <div class="flex justify-between py-1 border-b border-slate-100">
-                    <span class="text-slate-500">Included GST (5%):</span>
-                    <span class="font-mono text-slate-700">₹{{ number_format($totalTaxCalculated, 2) }}</span>
+                    <span class="text-slate-500">Packaging:</span>
+                    <span class="font-mono font-bold text-slate-900">₹{{ number_format($order->packaging_fee, 2) }}</span>
                 </div>
+                @endif
 
                 {{-- Grand Total --}}
                 <div class="flex justify-between items-center pt-3 border-t-2 border-slate-900 text-sm font-extrabold text-slate-900">
                     <span>Grand Total:</span>
                     <span class="text-xl font-extrabold text-amber-950 font-mono">₹{{ number_format($order->total_amount, 2) }}</span>
                 </div>
-                <p class="text-[10px] text-right text-slate-400 font-medium">All applicable taxes included</p>
+                <p class="text-[10px] text-right text-slate-400 font-medium">No separate tax amount added</p>
             </div>
         </div>
 
@@ -364,7 +346,7 @@
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Declaration & Terms:</span>
                 <p>1. We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.</p>
                 <p>2. Handcrafted natural pickles without artificial colors or chemical preservatives.</p>
-                <p>3. This is a computer-generated tax invoice and requires no physical signature.</p>
+                <p>3. This is a computer-generated invoice and requires no physical signature.</p>
             </div>
 
             <!-- Authorized Signatory & Digital Stamp -->
@@ -373,7 +355,7 @@
                     <i class="fa-solid fa-stamp mr-1"></i> AchaarG Verified Invoice
                 </div>
                 <div class="pt-4">
-                    <p class="font-bold text-slate-900 text-xs">For AchaarG Foods Private Limited</p>
+                    <p class="font-bold text-slate-900 text-xs">For {{ \App\Services\SettingService::get('store_name', 'AchaarG') }}</p>
                     <div class="h-10 flex items-center justify-start sm:justify-end">
                         <span class="font-serif-heading italic text-lg text-slate-600">Authorized Signatory</span>
                     </div>

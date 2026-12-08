@@ -7,7 +7,9 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'secret' => env('JWT_SECRET', config('app.key')),
+    // BUG-063 residual: no silent fallback to APP_KEY. JWT_SECRET must be
+    // set explicitly; JwtService fails closed when it is missing/blank.
+    'secret' => env('JWT_SECRET'),
 
     'algo' => env('JWT_ALGO', 'HS256'),
 

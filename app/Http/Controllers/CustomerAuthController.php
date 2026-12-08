@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\OtpSessionProof;
+use App\Support\PhoneNumber;
 use App\Support\ValidationRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,6 +36,15 @@ class CustomerAuthController extends Controller
         ]);
 
         $remember = $request->boolean('remember');
+
+        // BUG-056: timing-equalise unknown/passwordless accounts.
+        $candidate = User::where('email', strtolower($credentials['email']))->first();
+        if (! $candidate || ! $candidate->password) {
+            Hash::check($credentials['password'], '$2y$12$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG');
+            return back()->withInput($request->only('email'))->withErrors([
+                'email' => 'The provided credentials do not match our records.',
+            ]);
+        }
 
         if (Auth::attempt($credentials, $remember)) {
             $request->session()->regenerate();
@@ -76,6 +87,8 @@ class CustomerAuthController extends Controller
 
     public function register(Request $request)
     {
+        $request->merge(['phone' => PhoneNumber::normalize((string) $request->input('phone'))]);
+
         $validated = $request->validate(
             array_merge(
                 ValidationRules::name(),
@@ -88,12 +101,15 @@ class CustomerAuthController extends Controller
                 ValidationRules::addressFields(false),
                 ValidationRules::avatar()
             ),
-            ValidationRules::commonMessages()
+            array_merge(ValidationRules::commonMessages(), [
+                // Generic: do not confirm the email is registered (BUG-056).
+                'email.unique' => 'These details cannot be used. If you already have an account, please sign in or reset your password.',
+            ])
         );
 
-        // Ensure the mobile number was OTP-verified in this session
-        $sessionKey = "otp_verified_registration_{$validated['phone']}";
-        if (! $request->session()->get($sessionKey)) {
+        // Ensure the mobile number was OTP-verified recently in this
+        // session; the proof is single-use and expires (BUG-057).
+        if (! OtpSessionProof::consume($request->session(), 'registration', $validated['phone'])) {
             return back()->withInput()->withErrors([
                 'phone' => 'Please verify your mobile number with OTP before creating an account.',
             ]);
@@ -119,9 +135,6 @@ class CustomerAuthController extends Controller
             'postal_code' => $validated['postal_code'] ?? null,
         ])->save();
 
-        // Consume the session flag so it cannot be replayed
-        $request->session()->forget($sessionKey);
-
         Auth::login($user);
         $request->session()->regenerate();
 
@@ -131,6 +144,8 @@ class CustomerAuthController extends Controller
 
     public function logout(Request $request)
     {
+        // BUG-045: logout revokes JWTs, remember-me and other sessions too.
+        $request->user()?->revokeAllCredentials();
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

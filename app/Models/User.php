@@ -2,7 +2,12 @@
 
 namespace App\Models;
 
+use App\Support\PhoneNumber;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -37,6 +42,7 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'google_id',
+        'token_version',
     ];
 
     /**
@@ -49,7 +55,41 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'token_version' => 'integer',
         ];
+    }
+
+    /** Canonical storage: bare 10-digit phone (BUG-051), lowercase email. */
+    protected function phone(): Attribute
+    {
+        return Attribute::make(
+            set: fn ($value) => PhoneNumber::normalize($value !== null ? (string) $value : null),
+        );
+    }
+
+    protected function email(): Attribute
+    {
+        return Attribute::make(
+            set: fn ($value) => $value !== null ? strtolower(trim((string) $value)) : null,
+        );
+    }
+
+    /**
+     * BUG-045: revoke every credential issued so far — bump the JWT token
+     * version (all access/refresh tokens die), rotate remember-me, and
+     * delete stored web sessions. Used on password reset, logout and
+     * Google linking to a previously unverified account.
+     */
+    public function revokeAllCredentials(): void
+    {
+        $this->forceFill(['remember_token' => Str::random(60)])->save();
+        // Atomic increment so concurrent revocations cannot reuse a version.
+        DB::table('users')->where('id', $this->id)->increment('token_version');
+        $this->refresh();
+
+        if (Schema::hasTable('sessions')) {
+            DB::table('sessions')->where('user_id', $this->id)->delete();
+        }
     }
 
     public function isAdmin(): bool

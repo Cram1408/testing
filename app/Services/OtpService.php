@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\OtpVerification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class OtpService
@@ -52,41 +53,54 @@ class OtpService
      */
     public function verify(string $phone, string $enteredOtp, string $purpose = 'registration'): array
     {
-        $record = OtpVerification::where('phone', $phone)
-            ->where('purpose', $purpose)
-            ->where('is_used', false)
-            ->latest()
-            ->first();
+        // BUG-043: single-use and the attempt cap must hold under
+        // concurrency — lock the row, and consume with a conditional
+        // update whose affected-row count is checked.
+        return DB::transaction(function () use ($phone, $enteredOtp, $purpose) {
+            $record = OtpVerification::where('phone', $phone)
+                ->where('purpose', $purpose)
+                ->where('is_used', false)
+                ->latest()
+                ->lockForUpdate()
+                ->first();
 
-        if (! $record) {
-            return ['success' => false, 'message' => 'No OTP found. Please request a new one.'];
-        }
+            if (! $record) {
+                return ['success' => false, 'message' => 'No OTP found. Please request a new one.'];
+            }
 
-        if ($record->expires_at->isPast()) {
-            $record->update(['is_used' => true]);
-            return ['success' => false, 'message' => 'OTP has expired. Please request a new one.'];
-        }
+            if ($record->expires_at->isPast()) {
+                OtpVerification::where('id', $record->id)->where('is_used', false)
+                    ->update(['is_used' => true]);
+                return ['success' => false, 'message' => 'OTP has expired. Please request a new one.'];
+            }
 
-        // Increment attempt counter
-        $record->increment('attempts');
+            if ($record->attempts >= 5) {
+                OtpVerification::where('id', $record->id)->where('is_used', false)
+                    ->update(['is_used' => true]);
+                return ['success' => false, 'message' => 'Too many failed attempts. Please request a new OTP.'];
+            }
 
-        if ($record->attempts > 5) {
-            $record->update(['is_used' => true]);
-            return ['success' => false, 'message' => 'Too many failed attempts. Please request a new OTP.'];
-        }
+            if (! Hash::check($enteredOtp, $record->otp)) { // BUG-020
+                // Atomic increment; the cap is re-checked on the next try
+                // and the row lock serialises parallel guesses.
+                OtpVerification::where('id', $record->id)->increment('attempts');
+                $remaining = max(0, 5 - ($record->attempts + 1));
+                return [
+                    'success' => false,
+                    'message' => "Incorrect OTP. {$remaining} attempt(s) remaining.",
+                ];
+            }
 
-        if (! Hash::check($enteredOtp, $record->otp)) { // BUG-020
-            $remaining = 5 - $record->attempts;
-            return [
-                'success' => false,
-                'message' => "Incorrect OTP. {$remaining} attempt(s) remaining.",
-            ];
-        }
+            $consumed = OtpVerification::where('id', $record->id)
+                ->where('is_used', false)
+                ->update(['is_used' => true]);
 
-        // Mark OTP as used
-        $record->update(['is_used' => true]);
+            if ($consumed !== 1) {
+                return ['success' => false, 'message' => 'This OTP has already been used. Please request a new one.'];
+            }
 
-        return ['success' => true, 'message' => 'OTP verified successfully!'];
+            return ['success' => true, 'message' => 'OTP verified successfully!'];
+        });
     }
 
     /**

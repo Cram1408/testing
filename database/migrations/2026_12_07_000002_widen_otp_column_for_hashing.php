@@ -9,6 +9,8 @@ return new class extends Migration {
         Schema::table('otp_verifications', fn (Blueprint $table) => $table->string('otp', 255)->change());
     }
     public function down(): void {
-        Schema::table('otp_verifications', fn (Blueprint $table) => $table->string('otp', 6)->change());
+        // BUG-064: deliberately NOT narrowed back to 6 chars — that would
+        // truncate stored OTP hashes. Keeping 255 is harmless for the
+        // old code and makes rollback safe.
     }
 };

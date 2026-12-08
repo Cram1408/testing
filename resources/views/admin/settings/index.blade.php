@@ -101,6 +101,13 @@
                 </div>
 
                 <div>
+                    <label class="block text-xs font-bold text-amber-900 uppercase tracking-wider mb-1.5">Packaging Charge (₹)</label>
+                    <input type="number" name="packaging_charge" step="1" min="0" value="{{ old('packaging_charge', $settings['packaging_charge'] ?? 0) }}"
+                        class="w-full bg-amber-50/40 border border-amber-200/80 rounded-xl p-3 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-600">
+                    <p class="text-[10px] text-amber-800/60 mt-1 font-medium">Added to every order total when above 0 (BUG-061)</p>
+                </div>
+
+                <div>
                     <label class="block text-xs font-bold text-amber-900 uppercase tracking-wider mb-1.5">Delivery Time Estimate</label>
                     <input type="text" name="delivery_estimate" value="{{ old('delivery_estimate', $settings['delivery_estimate']) }}" placeholder="3 - 5 business days"
                         class="w-full bg-amber-50/40 border border-amber-200/80 rounded-xl p-3 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-600">
@@ -201,6 +208,12 @@
                                     @if(!empty($cpn['min_order']) && $cpn['min_order'] > 0)
                                         <p class="text-[10px] text-amber-800/60 font-medium">Min. cart amount: ₹{{ $cpn['min_order'] }}</p>
                                     @endif
+                                    <p class="text-[10px] text-amber-800/60 font-medium">
+                                        Per customer: {{ isset($cpn['per_customer_limit']) ? ($cpn['per_customer_limit'] === 0 ? 'unlimited' : $cpn['per_customer_limit']) : 1 }}
+                                        @if(!empty($cpn['usage_limit'])) • Total uses: {{ $cpn['usage_limit'] }} @endif
+                                        @if(!empty($cpn['expires_at'])) • Expires: {{ $cpn['expires_at'] }} @endif
+                                        @if(!empty($cpn['first_order_only'])) • First order only @endif
+                                    </p>
                                 </div>
 
                                 {{-- BUG-055: remove forms live after the settings
@@ -235,6 +248,26 @@
                         <input type="number" name="new_coupon_min" min="0" step="1" placeholder="Min. Order (₹)" class="w-full bg-white border border-amber-200/80 rounded-xl p-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-600">
                     </div>
                 </div>
+                {{-- BUG-041 coupon abuse controls (all optional; blank
+                     per-customer limit defaults to 1, 0 = unlimited) --}}
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div>
+                        <input type="date" name="new_coupon_expires_at" title="Expiry date" class="w-full bg-white border border-amber-200/80 rounded-xl p-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-600">
+                    </div>
+                    <div>
+                        <input type="number" name="new_coupon_usage_limit" min="0" step="1" placeholder="Total uses (blank = no cap)" class="w-full bg-white border border-amber-200/80 rounded-xl p-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-600">
+                    </div>
+                    <div>
+                        <input type="number" name="new_coupon_per_customer_limit" min="0" step="1" placeholder="Uses per customer (blank = 1)" class="w-full bg-white border border-amber-200/80 rounded-xl p-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-600">
+                    </div>
+                    <div>
+                        <input type="number" name="new_coupon_max_discount" min="0" step="1" placeholder="Max discount ₹ (percentage)" class="w-full bg-white border border-amber-200/80 rounded-xl p-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-600">
+                    </div>
+                </div>
+                <label class="flex items-center gap-2 text-xs font-bold text-amber-950 cursor-pointer">
+                    <input type="checkbox" name="new_coupon_first_order_only" value="1" class="rounded text-amber-600 focus:ring-amber-500">
+                    <span>First order only</span>
+                </label>
             </div>
         </div>
 

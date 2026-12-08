@@ -21,8 +21,12 @@ class JwtService
 
     public function __construct()
     {
-        $rawSecret = config('jwt.secret', config('app.key'));
-        // Clean base64: prefix if present from Laravel APP_KEY
+        // BUG-063 residual: fail closed instead of silently falling back
+        // to APP_KEY or signing with an empty secret.
+        $rawSecret = config('jwt.secret');
+        if (! is_string($rawSecret) || trim($rawSecret) === '') {
+            throw new \RuntimeException('JWT_SECRET is not configured.');
+        }
         if (str_starts_with($rawSecret, 'base64:')) {
             $rawSecret = base64_decode(substr($rawSecret, 7)) ?: $rawSecret;
         }
@@ -46,6 +50,9 @@ class JwtService
             'name'  => $user->name,
             'role'  => $user->role,
             'type'  => 'access',
+            // BUG-045: token version; bumping users.token_version revokes
+            // every token issued before the bump.
+            'tv'    => (int) ($user->token_version ?? 0),
             'iat'   => $now,
             'nbf'   => $now,
             'exp'   => $now + $this->ttl,
@@ -58,17 +65,22 @@ class JwtService
     /**
      * Generate a refresh token for the given user.
      */
-    public function generateRefreshToken(User $user): string
+    public function generateRefreshToken(User $user, ?int $originalIat = null): string
     {
         $now = time();
+        // BUG-045: absolute session cap. Rotation keeps the original
+        // login time, so refreshing cannot extend the session forever.
+        $originalIat ??= $now;
         $payload = [
-            'iss'  => config('app.url', 'http://localhost:8001'),
-            'sub'  => $user->id,
-            'type' => 'refresh',
-            'iat'  => $now,
-            'nbf'  => $now,
-            'exp'  => $now + $this->refreshTtl,
-            'jti'  => (string) Str::uuid(),
+            'iss'      => config('app.url', 'http://localhost:8001'),
+            'sub'      => $user->id,
+            'type'     => 'refresh',
+            'tv'       => (int) ($user->token_version ?? 0),
+            'orig_iat' => $originalIat,
+            'iat'      => $now,
+            'nbf'      => $now,
+            'exp'      => $originalIat + $this->refreshTtl,
+            'jti'      => (string) Str::uuid(),
         ];
 
         return JWT::encode($payload, $this->secret, $this->algo);
@@ -77,10 +89,10 @@ class JwtService
     /**
      * Generate a complete authentication token pair.
      */
-    public function generateTokenPair(User $user): array
+    public function generateTokenPair(User $user, ?int $originalIat = null): array
     {
         $accessToken  = $this->generateToken($user);
-        $refreshToken = $this->generateRefreshToken($user);
+        $refreshToken = $this->generateRefreshToken($user, $originalIat);
 
         return [
             'token_type'    => 'Bearer',
@@ -156,6 +168,15 @@ class JwtService
 
         $payload = $decoded['payload'];
 
+        // BUG-063 residual: issuer must be this app.
+        if (($payload->iss ?? null) !== config('app.url', 'http://localhost:8001')) {
+            return [
+                'valid' => false,
+                'error' => 'Invalid token issuer.',
+                'code'  => 'invalid_issuer',
+            ];
+        }
+
         // Verify token type (access vs refresh)
         if (($payload->type ?? 'access') !== $expectedType) {
             return [
@@ -189,6 +210,17 @@ class JwtService
                 'valid' => false,
                 'error' => 'User associated with this token no longer exists.',
                 'code'  => 'user_not_found',
+            ];
+        }
+
+        // BUG-045: tokens issued before a revocation (password reset,
+        // logout, Google link) carry an older token version. Legacy
+        // tokens without tv count as version 0.
+        if ((int) ($payload->tv ?? 0) !== (int) ($user->token_version ?? 0)) {
+            return [
+                'valid' => false,
+                'error' => 'Token has been revoked.',
+                'code'  => 'token_revoked',
             ];
         }
 
@@ -244,11 +276,33 @@ class JwtService
             ];
         }
 
-        // Revoke the used refresh token for strict security (Refresh Token Rotation)
-        $this->revoke($refreshToken);
+        $payload = $validation['payload'];
+        $originalIat = (int) ($payload->orig_iat ?? $payload->iat ?? time());
 
-        // Issue new token pair
-        $newTokens = $this->generateTokenPair($validation['user']);
+        // BUG-045: absolute cap — rotation never extends past
+        // original login + refresh TTL.
+        if (time() >= $originalIat + $this->refreshTtl) {
+            return [
+                'success' => false,
+                'error'   => 'Session has expired. Please log in again.',
+                'code'    => 'token_expired',
+            ];
+        }
+
+        // BUG-043: atomically claim the refresh token (Cache::add is
+        // set-if-absent) so two concurrent refreshes cannot both rotate
+        // the same token.
+        $remainingSeconds = max(60, ($payload->exp ?? time()) - time());
+        if (empty($payload->jti) || ! Cache::add('jwt_revoked_' . $payload->jti, true, $remainingSeconds)) {
+            return [
+                'success' => false,
+                'error'   => 'Token has been revoked.',
+                'code'    => 'token_revoked',
+            ];
+        }
+
+        // Issue new token pair, anchored to the original login time
+        $newTokens = $this->generateTokenPair($validation['user'], $originalIat);
 
         return [
             'success' => true,

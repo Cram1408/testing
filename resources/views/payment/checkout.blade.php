@@ -148,12 +148,14 @@
 
             <!-- Alternative Actions -->
             <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+                @if($enableCod ?? true)
                 <form action="{{ route('payment.cod', $order->order_number) }}" method="POST" class="w-full sm:w-auto">
                     @csrf
                     <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition-all">
                         <i class="fa-solid fa-hand-holding-dollar mr-1"></i> Switch to Cash on Delivery
                     </button>
                 </form>
+                @endif
 
                 <form action="{{ route('payment.cancel', $order->order_number) }}" method="POST" class="w-full sm:w-auto">
                     @csrf
@@ -189,6 +191,18 @@
                         {{ $order->shipping_fee == 0 ? 'FREE' : '₹' . number_format($order->shipping_fee, 2) }}
                     </span>
                 </div>
+                @if(($order->packaging_fee ?? 0) > 0)
+                <div class="flex justify-between">
+                    <span>Packaging</span>
+                    <span class="font-bold text-slate-900">₹{{ number_format($order->packaging_fee, 2) }}</span>
+                </div>
+                @endif
+                @if($order->discount_amount > 0)
+                <div class="flex justify-between text-emerald-700">
+                    <span>Coupon Discount{{ $order->coupon_code ? ' ('.$order->coupon_code.')' : '' }}</span>
+                    <span class="font-bold">− ₹{{ number_format($order->discount_amount, 2) }}</span>
+                </div>
+                @endif
                 <div class="flex justify-between pt-2 border-t border-slate-200 text-sm font-extrabold text-amber-900">
                     <span>Total Payable</span>
                     <span>₹{{ number_format($order->total_amount, 2) }}</span>

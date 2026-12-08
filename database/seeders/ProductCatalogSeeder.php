@@ -14,6 +14,13 @@ class ProductCatalogSeeder extends Seeder
      */
     public function run(): void
     {
+        // BUG-047: never seed a production database by accident. Set
+        // SEED_ALLOW_PRODUCTION=true explicitly for a deliberate first
+        // production seed.
+        if (app()->environment('production') && ! filter_var(env('SEED_ALLOW_PRODUCTION', false), FILTER_VALIDATE_BOOLEAN)) {
+            throw new \RuntimeException('Refusing to seed in production. Set SEED_ALLOW_PRODUCTION=true to seed deliberately.');
+        }
+
         // 1. Ensure Categories Exist
         $catPickles = Category::firstOrCreate(
             ['slug' => 'traditional-pickles'],
@@ -1426,13 +1433,17 @@ class ProductCatalogSeeder extends Seeder
             $variants = $item['variants'];
             unset($item['variants']);
 
-            $product = Product::updateOrCreate(
+            // BUG-047: firstOrCreate only. Re-running db:seed must not
+            // resurrect stock, overwrite live price edits, or reactivate
+            // products an admin changed. Catalog copy changes therefore
+            // do not propagate to existing rows — edit them in admin.
+            $product = Product::firstOrCreate(
                 ['slug' => $item['slug']],
                 $item
             );
 
             foreach ($variants as $variantData) {
-                ProductVariant::updateOrCreate(
+                ProductVariant::firstOrCreate(
                     ['sku' => $variantData['sku']],
                     array_merge($variantData, ['product_id' => $product->id])
                 );

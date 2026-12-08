@@ -104,9 +104,7 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Full Name *</label>
                 <input type="text" name="name" required value="{{ old('name') }}" placeholder="Enter your full name"
-                    pattern="^[A-Za-z\s]+$"
-                    title="Only alphabetic characters and spaces allowed"
-                    oninput="this.value = this.value.replace(/[^A-Za-z\s]/g, '')"
+                    title="Letters, spaces, apostrophes and hyphens are allowed"
                     class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                 @error('name') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
             </div>

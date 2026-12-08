@@ -22,8 +22,8 @@ class SettingService
             'support_email'         => 'care@swaddesi.com',
             'support_phone'         => '+91 98765 43210',
             'store_address'         => 'Shop No. 12, Heritage Spice Market, Old Heritage Quarter, Jaipur, Rajasthan - 302001, India',
-            'gstin_number'          => '08AABCA1234F1Z8',
-            'fssai_number'          => '12224026000341',
+            'gstin_number'          => '', // BUG-038: no fabricated GSTIN default; Ram enters the real one
+            'fssai_number'          => '',
 
             // Shipping & Delivery Policy
             'free_shipping_min'     => 499,
@@ -49,6 +49,9 @@ class SettingService
                     'min_order'     => 299,
                     'is_active'     => true,
                     'description'   => '10% off for first-time orders',
+                    // BUG-041: described as first-order-only, so enforce it.
+                    'first_order_only'   => true,
+                    'per_customer_limit' => 1,
                 ],
                 [
                     'code'          => 'DESI50',
@@ -57,6 +60,8 @@ class SettingService
                     'min_order'     => 599,
                     'is_active'     => true,
                     'description'   => 'Flat ₹50 off on orders above ₹599',
+                    // BUG-041 judgement call: repeatable, but bounded.
+                    'per_customer_limit' => 3,
                 ],
             ],
         ];
@@ -193,6 +198,23 @@ class SettingService
                 continue;
             }
 
+            // BUG-041 abuse controls: keep only well-formed values.
+            $expiresAt = $coupon['expires_at'] ?? null;
+            if ($expiresAt !== null && (! is_string($expiresAt) || strtotime($expiresAt) === false)) {
+                continue;
+            }
+            $usageLimit = $coupon['usage_limit'] ?? null;
+            $perCustomer = $coupon['per_customer_limit'] ?? null;
+            $maxDiscount = $coupon['max_discount'] ?? null;
+            foreach ([$usageLimit, $perCustomer] as $limit) {
+                if ($limit !== null && (! is_numeric($limit) || (int) $limit < 0)) {
+                    continue 2;
+                }
+            }
+            if ($maxDiscount !== null && (! is_numeric($maxDiscount) || (float) $maxDiscount < 0)) {
+                continue;
+            }
+
             $seen[$code] = true;
             $clean[] = [
                 'code'          => $code,
@@ -201,6 +223,11 @@ class SettingService
                 'min_order'     => (float) $minOrder,
                 'is_active'     => ! empty($coupon['is_active']),
                 'description'   => is_string($coupon['description'] ?? null) ? $coupon['description'] : '',
+                'expires_at'         => $expiresAt,
+                'usage_limit'        => $usageLimit === null ? null : (int) $usageLimit,
+                'per_customer_limit' => $perCustomer === null ? null : (int) $perCustomer,
+                'first_order_only'   => ! empty($coupon['first_order_only']),
+                'max_discount'       => $maxDiscount === null ? null : (float) $maxDiscount,
             ];
         }
 

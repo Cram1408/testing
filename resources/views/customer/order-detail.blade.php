@@ -76,6 +76,18 @@
                     {{ $order->shipping_fee == 0 ? 'FREE' : '₹' . number_format($order->shipping_fee, 2) }}
                 </span>
             </div>
+            @if(($order->packaging_fee ?? 0) > 0)
+            <div class="flex justify-between">
+                <span>Packaging:</span>
+                <span class="font-bold text-slate-900">₹{{ number_format($order->packaging_fee, 2) }}</span>
+            </div>
+            @endif
+            @if($order->discount_amount > 0)
+            <div class="flex justify-between text-emerald-700">
+                <span>Coupon Discount{{ $order->coupon_code ? ' ('.$order->coupon_code.')' : '' }}:</span>
+                <span class="font-bold">− ₹{{ number_format($order->discount_amount, 2) }}</span>
+            </div>
+            @endif
             <div class="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-200">
                 <span>Total:</span>
                 <span class="text-amber-900 font-extrabold">₹{{ number_format($order->total_amount, 2) }}</span>

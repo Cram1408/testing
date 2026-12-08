@@ -5,7 +5,7 @@
 
 @section('content')
 @php
-    $defaultVariant = $product->variants->where('is_default', true)->first() ?: $product->variants->first();
+    $defaultVariant = $product->variants->where('stock_quantity', '>', 0)->sortByDesc('is_default')->first() ?: $product->resolvedDefaultVariant();
 @endphp
 
 <!-- Breadcrumbs -->
@@ -77,9 +77,9 @@
             <!-- Price & Discount -->
             <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/70 flex items-baseline gap-3">
                 <span class="text-3xl font-extrabold text-amber-900">
-                    ₹<span id="detailEffPrice">{{ number_format($defaultVariant->effective_price, 2) }}</span>
+                    ₹<span id="detailEffPrice">{{ number_format($defaultVariant?->effective_price ?? 0, 2) }}</span>
                 </span>
-                @if($defaultVariant->sale_price && $defaultVariant->sale_price < $defaultVariant->price)
+                @if($defaultVariant && $defaultVariant->sale_price && $defaultVariant->sale_price < $defaultVariant->price)
                     <span class="text-sm text-slate-400 line-through">
                         ₹<span id="detailOrigPrice">{{ number_format($defaultVariant->price, 2) }}</span>
                     </span>
@@ -94,15 +94,15 @@
             <div>
                 <div class="flex justify-between items-center mb-2">
                     <label class="text-xs font-bold uppercase tracking-wider text-slate-700">Choose Weight Size:</label>
-                    <span class="text-xs text-slate-500 font-medium">SKU: <span id="detailSku" class="font-mono text-slate-700 font-bold">{{ $defaultVariant->sku }}</span></span>
+                    <span class="text-xs text-slate-500 font-medium">SKU: <span id="detailSku" class="font-mono text-slate-700 font-bold">{{ $defaultVariant?->sku ?? '—' }}</span></span>
                 </div>
                 <div class="grid grid-cols-3 gap-3">
                     @foreach($product->variants as $v)
-                        <button type="button" 
+                        <button type="button" @disabled($v->stock_quantity <= 0)
                             onclick="selectDetailVariant({{ $v->id }}, {{ $v->effective_price }}, {{ $v->price }}, {{ $v->discount_percent }}, @js($v->sku), {{ $v->stock_quantity }})"
                             id="detailVarBtn-{{ $v->id }}"
-                            class="detail-variant-btn p-3 rounded-2xl border text-center transition-all {{ $v->id === $defaultVariant->id ? 'border-amber-700 bg-amber-100/60 ring-2 ring-amber-700/20 shadow-xs' : 'border-slate-200 bg-white hover:border-amber-400' }}">
-                            <p class="text-xs font-extrabold text-slate-900">{{ $v->weight_value }}</p>
+                            class="detail-variant-btn p-3 rounded-2xl border text-center transition-all {{ $defaultVariant && $v->id === $defaultVariant->id ? 'border-amber-700 bg-amber-100/60 ring-2 ring-amber-700/20 shadow-xs' : 'border-slate-200 bg-white hover:border-amber-400' }}">
+                            <p class="text-xs font-extrabold text-slate-900">{{ $v->weight_value }}{{ $v->stock_quantity <= 0 ? ' (Out of stock)' : '' }}</p>
                             <p class="text-xs font-bold text-amber-800 mt-0.5">₹{{ number_format($v->effective_price, 2) }}</p>
                         </button>
                     @endforeach
@@ -113,7 +113,7 @@
             <div class="flex items-center gap-2 text-xs font-semibold">
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span id="detailStockMsg" class="text-slate-700">
-                    @if($defaultVariant->stock_quantity > 0)
+                    @if($defaultVariant && $defaultVariant->stock_quantity > 0)
                         In Stock • Ready to dispatch within 24 hours
                     @else
                         Out of Stock
@@ -127,18 +127,18 @@
                     <!-- Qty Selector -->
                     <div class="flex items-center border border-slate-300 rounded-xl overflow-hidden bg-white shrink-0">
                         <button type="button" onclick="adjustDetailQty(-1)" class="w-10 h-11 flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors font-bold text-sm">-</button>
-                        <input type="number" id="detailQtyInput" value="1" min="1" max="{{ $defaultVariant->stock_quantity }}" class="w-12 h-11 text-center font-bold text-xs text-slate-900 focus:outline-none border-x border-slate-200" readonly>
+                        <input type="number" id="detailQtyInput" value="1" min="1" max="{{ $defaultVariant?->stock_quantity ?? 0 }}" class="w-12 h-11 text-center font-bold text-xs text-slate-900 focus:outline-none border-x border-slate-200" readonly>
                         <button type="button" onclick="adjustDetailQty(1)" class="w-10 h-11 flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors font-bold text-sm">+</button>
                     </div>
 
                     <!-- Add to Cart -->
-                    <button type="button" onclick="addCurrentDetailToCart()" class="flex-1 h-11 rounded-xl bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-800 hover:to-amber-950 text-white font-bold text-xs shadow-lg shadow-amber-900/20 active:scale-95 transition-all flex items-center justify-center gap-2">
+                    <button type="button" id="detailAddBtn" @disabled(! $defaultVariant || $defaultVariant->stock_quantity <= 0) onclick="addCurrentDetailToCart()" class="flex-1 h-11 rounded-xl bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-800 hover:to-amber-950 text-white font-bold text-xs shadow-lg shadow-amber-900/20 active:scale-95 transition-all flex items-center justify-center gap-2">
                         <i class="fa-solid fa-cart-shopping text-sm"></i>
                         <span>Add to Basket</span>
                     </button>
 
                     <!-- Buy Now Direct Checkout -->
-                    <button type="button" onclick="buyNowCurrentDetail()" class="h-11 px-6 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs shadow-md active:scale-95 transition-all flex items-center justify-center gap-2">
+                    <button type="button" id="detailBuyBtn" @disabled(! $defaultVariant || $defaultVariant->stock_quantity <= 0) onclick="buyNowCurrentDetail()" class="h-11 px-6 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs shadow-md active:scale-95 transition-all flex items-center justify-center gap-2">
                         <i class="fa-solid fa-bolt text-xs"></i>
                         <span>Buy Now</span>
                     </button>
@@ -149,7 +149,7 @@
             <div class="border-t border-slate-200 pt-4 space-y-2 text-xs text-slate-600">
                 <div class="flex items-center gap-2">
                     <i class="fa-solid fa-truck text-amber-700 w-4"></i>
-                    <span>Free shipping on all orders over ₹499 across India</span>
+                    <span>{{ $freeShippingMin > 0 ? 'Free shipping on all orders over ₹' . rtrim(rtrim(number_format($freeShippingMin, 2), '0'), '.') . ' across India' : 'Free shipping on all orders across India' }}</span>
                 </div>
                 <div class="flex items-center gap-2">
                     <i class="fa-solid fa-shield-heart text-amber-700 w-4"></i>
@@ -209,7 +209,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 @foreach($relatedProducts as $rel)
                     @php
-                        $relDef = $rel->variants->where('is_default', true)->first() ?: $rel->variants->first();
+                        $relDef = $rel->variants->where('stock_quantity', '>', 0)->sortByDesc('is_default')->first() ?: $rel->resolvedDefaultVariant();
                     @endphp
                     <div class="bg-white rounded-3xl p-5 border border-amber-100 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between">
                         <a href="{{ route('shop.show', $rel->slug) }}" class="block w-full h-44 rounded-2xl overflow-hidden bg-amber-50 mb-3">
@@ -222,7 +222,7 @@
                             </h4>
                         </div>
                         <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                            <span class="text-sm font-extrabold text-amber-900">₹{{ number_format($relDef->effective_price, 2) }}</span>
+                            <span class="text-sm font-extrabold text-amber-900">₹{{ number_format($relDef?->effective_price ?? 0, 2) }}</span>
                             <a href="{{ route('shop.show', $rel->slug) }}" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition-colors">
                                 View Size
                             </a>
@@ -237,7 +237,7 @@
 
 @push('scripts')
 <script>
-    let activeVariantId = {{ $defaultVariant->id }};
+    let activeVariantId = {{ $defaultVariant?->id ?? 'null' }};
 
     function selectDetailVariant(variantId, effPrice, origPrice, discountPct, sku, stock) {
         activeVariantId = variantId;
@@ -268,6 +268,10 @@
 
         document.getElementById('detailSku').textContent = sku;
 
+        ['detailAddBtn', 'detailBuyBtn'].forEach(id => {
+            const btn = document.getElementById(id);
+            if (btn) btn.disabled = stock <= 0;
+        });
         const stockMsg = document.getElementById('detailStockMsg');
         if (stockMsg) {
             stockMsg.textContent = stock > 0 ? `In Stock (${stock} jars available)` : 'Out of Stock';
@@ -282,11 +286,13 @@
     }
 
     function addCurrentDetailToCart() {
+        if (!activeVariantId) return;
         const qty = parseInt(document.getElementById('detailQtyInput').value) || 1;
         addToCart(activeVariantId, qty);
     }
 
     function buyNowCurrentDetail() {
+        if (!activeVariantId) return;
         const qty = parseInt(document.getElementById('detailQtyInput').value) || 1;
         fetch("{{ route('cart.add') }}", {
             method: "POST",

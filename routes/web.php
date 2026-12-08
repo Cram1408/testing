@@ -17,14 +17,14 @@ Route::view('/about', 'pages.about')->name('about');
 Route::view('/contact', 'pages.contact')->name('contact');
 
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
-Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
-Route::post('/cart/update', [CartController::class, 'update'])->name('cart.update');
+Route::post('/cart/add', [CartController::class, 'add'])->middleware('throttle:cart')->name('cart.add');
+Route::post('/cart/update', [CartController::class, 'update'])->middleware('throttle:cart')->name('cart.update');
 Route::delete('/cart/remove/{variantId}', [CartController::class, 'remove'])->name('cart.remove');
 Route::post('/cart/clear', [CartController::class, 'clear'])->name('cart.clear');
 Route::get('/cart/mini', [CartController::class, 'miniCart'])->name('cart.mini');
 
 Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
-Route::post('/checkout', [CheckoutController::class, 'process'])->name('checkout.process');
+Route::post('/checkout', [CheckoutController::class, 'process'])->middleware('throttle:checkout')->name('checkout.process'); // BUG-033
 Route::get('/order-confirmed/{orderNumber}', [CheckoutController::class, 'confirmation'])->middleware('throttle:order-view')->name('checkout.confirmation');
 Route::get('/orders/{orderNumber}/invoice', [CheckoutController::class, 'invoice'])->middleware('throttle:order-view')->name('order.invoice');
 

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\OtpSessionProof;
+use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -29,8 +31,9 @@ class ForgotPasswordController extends Controller
      */
     public function resetWithOtp(Request $request)
     {
+        $request->merge(['phone' => PhoneNumber::normalize((string) $request->input('phone'))]);
         $validated = $request->validate([
-            'phone'    => ['required', 'regex:/^[6-9]\d{9}$/'],
+            'phone'    => ['required', 'regex:/^[6-9]\\d{9}$/'],
             'password' => ['required', 'string', PasswordRule::defaults(), 'confirmed'],
         ], [
             'phone.required' => 'Mobile number is required.',
@@ -39,43 +42,35 @@ class ForgotPasswordController extends Controller
         ]);
 
         $phone = $validated['phone'];
-        $sessionKey = "otp_verified_password_reset_{$phone}";
 
-        // Ensure the phone number was verified via OTP in this session
-        if (! $request->session()->get($sessionKey)) {
-            return back()->withInput()->withErrors([
-                'phone' => 'Please verify the OTP sent to your mobile number before resetting your password.',
-            ]);
+        // BUG-056: one generic failure for missing/expired proof, unknown
+        // number, duplicate legacy numbers and deactivated accounts, so
+        // the endpoint cannot enumerate registered phones.
+        $generic = fn () => back()->withInput()->withErrors([
+            'phone' => 'We could not reset the password with the details provided. Please verify the OTP and try again, or contact support.',
+        ]);
+
+        // Timestamped, expiring, single-use proof (BUG-057).
+        if (! OtpSessionProof::consume($request->session(), 'password_reset', $phone)) {
+            return $generic();
         }
 
-        // Find user by phone (BUG-018: phone is unique; refuse if legacy duplicates exist)
         $matches = User::where('phone', $phone)->get();
-        if ($matches->count() > 1) {
-            return back()->withInput()->withErrors([
-                'phone' => 'Multiple accounts share this mobile number. Please contact support.',
-            ]);
+        if ($matches->count() !== 1) {
+            return $generic();
         }
         $user = $matches->first();
-        if (! $user) {
-            return back()->withInput()->withErrors([
-                'phone' => 'No account found with this mobile number.',
-            ]);
-        }
 
         // BUG-036: a deactivated account cannot reset its way back in.
         if ($user->is_deactivated) {
-            return back()->withInput()->withErrors([
-                'phone' => 'This account has been deactivated. Please contact support.',
-            ]);
+            return $generic();
         }
 
-        // Update password and clear session OTP flag
-        $user->update([
-            'password' => Hash::make($validated['password']),
-        ]);
-        $request->session()->forget($sessionKey);
+        $user->update(['password' => Hash::make($validated['password'])]);
 
-        // Auto login user
+        // BUG-045: revoke other sessions, remember-me and all JWTs.
+        $user->revokeAllCredentials();
+
         Auth::login($user);
         $request->session()->regenerate();
 
@@ -99,7 +94,14 @@ class ForgotPasswordController extends Controller
             'email' => 'required|email',
         ]);
 
-        Password::sendResetLink($request->only('email'));
+        // BUG-056: approximate the mail-path work for unknown emails so
+        // timing does not reveal existence. (The broker itself only
+        // sends when the account exists.)
+        if (User::where('email', strtolower($request->input('email')))->exists()) {
+            Password::sendResetLink($request->only('email'));
+        } else {
+            Hash::make(Str::random(32));
+        }
 
         return back()->with('status', 'If an account exists for that email address, a password reset link has been sent to it. Please check your inbox (and spam folder).');
     }
@@ -126,35 +128,57 @@ class ForgotPasswordController extends Controller
             'password' => ['required', 'string', PasswordRule::defaults(), 'confirmed'],
         ]);
 
-        $user = User::where('email', $request->email)->first();
-        if (! $user) {
-            return back()->withErrors(['email' => 'No account found with this email address.']);
-        }
-
-        // Verify token in password_reset_tokens table
-        $record = DB::table('password_reset_tokens')->where('email', $request->email)->first();
-        if (! $record || ! Hash::check($request->token, $record->token)) {
-            return back()->withErrors(['email' => 'This password reset link is invalid or has expired. Please request a new one.']);
-        }
-
-        // BUG-036: a deactivated account cannot reset its way back in.
-        if ($user->is_deactivated) {
-            return back()->withErrors(['email' => 'This account has been deactivated. Please contact support.']);
-        }
-
-        // Check token expiration (60 minutes default)
-        if (now()->subMinutes(60)->gt($record->created_at)) {
-            DB::table('password_reset_tokens')->where('email', $request->email)->delete();
-            return back()->withErrors(['email' => 'This password reset link has expired. Please request a new one.']);
-        }
-
-        // Update password and remove used token
-        $user->update([
-            'password' => Hash::make($request->password),
+        // BUG-056: identical failure for unknown email, bad/expired
+        // token and deactivated account.
+        $generic = fn () => back()->withErrors([
+            'email' => 'This password reset link is invalid or has expired. Please request a new one.',
         ]);
-        DB::table('password_reset_tokens')->where('email', $request->email)->delete();
 
-        // Auto login user
+        $email = strtolower($request->email);
+        $user = User::where('email', $email)->first();
+        if (! $user || $user->is_deactivated) {
+            // Dummy hash check for timing parity with the token check.
+            Hash::check($request->token, '$2y$12$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG');
+            return $generic();
+        }
+
+        // BUG-043: consume the token atomically — conditional delete
+        // inside a transaction; only the request that actually deletes
+        // the row may reset the password.
+        $reset = DB::transaction(function () use ($request, $email, $user) {
+            $record = DB::table('password_reset_tokens')
+                ->where('email', $email)->lockForUpdate()->first();
+
+            if (! $record || ! Hash::check($request->token, $record->token)) {
+                return false;
+            }
+
+            if (now()->subMinutes(60)->gt($record->created_at)) {
+                DB::table('password_reset_tokens')->where('email', $email)->delete();
+                return false;
+            }
+
+            $deleted = DB::table('password_reset_tokens')
+                ->where('email', $email)
+                ->where('token', $record->token)
+                ->delete();
+
+            if ($deleted !== 1) {
+                return false;
+            }
+
+            $user->update(['password' => Hash::make($request->password)]);
+
+            return true;
+        });
+
+        if (! $reset) {
+            return $generic();
+        }
+
+        // BUG-045: revoke other sessions, remember-me and all JWTs.
+        $user->revokeAllCredentials();
+
         Auth::login($user);
         $request->session()->regenerate();
 
@@ -162,4 +186,3 @@ class ForgotPasswordController extends Controller
             ->with('success', 'Your password has been reset successfully! Welcome back.');
     }
 }
-
