@@ -11,6 +11,18 @@ use Tests\TestCase;
 
 class EcommerceFlowTest extends TestCase
 {
+    // BUG-027: the suite used to assume a pre-seeded developer database.
+    // Each test now starts from a fresh (in-memory) database and seeds
+    // the real catalog, so it passes on a clean checkout.
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+    }
+
     public function test_homepage_and_shop_are_accessible(): void
     {
         $response = $this->get('/');
@@ -55,7 +67,8 @@ class EcommerceFlowTest extends TestCase
         $checkoutResponse = $this->post('/checkout', [
             'customer_name' => 'Priya Patel',
             'customer_email' => 'priya@example.com',
-            'customer_phone' => '+91 9988776655',
+            // BUG-027: must satisfy the app's own digits:10 / ^[6-9] rule.
+            'customer_phone' => '9988776655',
             'shipping_address' => '12 Lotus Court, MG Road',
             'city' => 'Ahmedabad',
             'state' => 'Gujarat',
@@ -90,8 +103,15 @@ class EcommerceFlowTest extends TestCase
 
     public function test_admin_portal_access_and_fulfillment(): void
     {
-        $admin = User::where('role', 'admin')->first();
-        $this->assertNotNull($admin);
+        // BUG-027: create the admin inside the test with a test-only
+        // password instead of depending on (or hard-coding) whatever
+        // credential the seeder happens to use. super_admin also avoids
+        // depending on the file-backed per-module permission store.
+        $adminPassword = 'TestAdminPass123!';
+        $admin = User::factory()->superAdmin()->create([
+            'email' => 'test-admin@example.com',
+            'password' => \Illuminate\Support\Facades\Hash::make($adminPassword),
+        ]);
 
         // Guest cannot access admin without login
         $guestAdmin = $this->get('/admin');
@@ -100,7 +120,7 @@ class EcommerceFlowTest extends TestCase
         // Login as admin
         $loginResponse = $this->post('/admin/login', [
             'email' => $admin->email,
-            'password' => 'password',
+            'password' => $adminPassword,
         ]);
         $loginResponse->assertRedirect(route('admin.dashboard'));
 
@@ -121,11 +141,28 @@ class EcommerceFlowTest extends TestCase
         $ordersResponse = $this->actingAs($admin)->get('/admin/orders');
         $ordersResponse->assertStatus(200);
 
-        // Update Order fulfillment
-        $order = Order::first();
+        // Update Order fulfillment (own order, legitimate transition:
+        // processing -> shipped, payment status left unchanged)
+        $order = Order::create([
+            'order_number' => 'ORD-TEST-0001',
+            'customer_name' => 'Test Customer',
+            'customer_email' => 'test-customer@example.com',
+            'customer_phone' => '9988776655',
+            'shipping_address' => '1 Test Street',
+            'city' => 'Jaipur',
+            'state' => 'Rajasthan',
+            'postal_code' => '302001',
+            'subtotal' => 100,
+            'shipping_fee' => 0,
+            'discount_amount' => 0,
+            'total_amount' => 100,
+            'payment_method' => 'cod',
+            'payment_status' => 'pending',
+            'order_status' => 'processing',
+        ]);
         $updateOrder = $this->actingAs($admin)->put('/admin/orders/' . $order->id, [
             'order_status' => 'shipped',
-            'payment_status' => 'paid',
+            'payment_status' => 'pending',
             'courier_name' => 'Delhivery Express',
             'tracking_number' => 'DEL12345678IN',
         ]);

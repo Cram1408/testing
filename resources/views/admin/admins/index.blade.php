@@ -47,7 +47,7 @@
                     @foreach($admins as $admin)
                         @php
                             $userModules = \App\Services\AdminRoleService::getPermissionsForUser($admin->id);
-                            $isPrimary = ($admin->email === 'adminram14@achaarg.com');
+                            $isPrimary = $admin->isSuperAdmin();
                         @endphp
                         <tr class="hover:bg-amber-50/30 transition-colors">
                             <td class="p-4 pl-6 flex items-center gap-3">

@@ -39,24 +39,21 @@ class JwtAuthenticate
     }
 
     /**
-     * Extract token from Authorization header, query parameter, or cookie.
+     * Extract the token from the Authorization header only.
+     *
+     * BUG-026: tokens are no longer accepted from the query string, the
+     * request body, or a cookie. Query-string tokens leak into server
+     * logs, browser history and Referer headers, and a cookie fallback
+     * without CSRF protection would invite CSRF. API clients must send
+     * "Authorization: Bearer <token>".
      */
     protected function extractToken(Request $request): ?string
     {
-        // 1. Authorization header: Bearer <token>
         $header = $request->header('Authorization', '');
         if (preg_match('/Bearer\s+(.*)$/i', $header, $matches)) {
-            return trim($matches[1]);
-        }
+            $token = trim($matches[1]);
 
-        // 2. Query string or body param
-        if ($request->has('token')) {
-            return $request->input('token');
-        }
-
-        // 3. Cookie fallback
-        if ($request->hasCookie('jwt_token')) {
-            return $request->cookie('jwt_token');
+            return $token !== '' ? $token : null;
         }
 
         return null;

@@ -19,6 +19,6 @@ Route::prefix('admin')->name('admin.')->middleware(['admin', 'super_admin'])->gr
 
     Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
     Route::post('/settings', [SettingController::class, 'update'])->name('settings.update');
-    Route::get('/settings/coupon/{code}/remove', [SettingController::class, 'removeCoupon'])->name('settings.coupon.remove');
+    Route::delete('/settings/coupon/{code}/remove', [SettingController::class, 'removeCoupon'])->name('settings.coupon.remove');
 });
 

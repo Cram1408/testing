@@ -23,61 +23,6 @@ class GoogleAuthController extends Controller
     }
 
     /**
-     * Show mock Google consent screen for local testing (redirected to login).
-     */
-    public function mockConsent()
-    {
-        return redirect()->route('login');
-    }
-
-    /**
-     * Process simulated Google login for development/testing.
-     */
-    public function processMock(Request $request)
-    {
-        $validated = $request->validate([
-            'name'      => 'required|string|max:100',
-            'email'     => 'required|email|max:100',
-            'google_id' => 'nullable|string',
-            'avatar'    => 'nullable|string',
-        ]);
-
-        $googleId = $validated['google_id'] ?? ('google_mock_' . substr(md5($validated['email']), 0, 16));
-        $avatar   = $validated['avatar'] ?? ('https://ui-avatars.com/api/?name=' . urlencode($validated['name']) . '&background=B45309&color=fff');
-
-        $user = User::where('google_id', $googleId)
-            ->orWhere('email', $validated['email'])
-            ->first();
-
-        if ($user) {
-            $user->update([
-                'google_id' => $user->google_id ?: $googleId,
-                'avatar'    => $user->avatar ?: $avatar,
-            ]);
-        } else {
-            $user = User::create([
-                'name'              => $validated['name'],
-                'email'             => $validated['email'],
-                'google_id'         => $googleId,
-                'avatar'            => $avatar,
-                'role'              => 'customer',
-                'email_verified_at' => now(),
-                'password'          => null,
-            ]);
-        }
-
-        Auth::login($user, true);
-        $request->session()->regenerate();
-
-        if ($user->isAdmin()) {
-            return redirect()->intended(route('admin.dashboard'));
-        }
-
-        return redirect()->intended(route('customer.dashboard'))
-            ->with('success', 'Successfully signed in with Google! Welcome back, ' . $user->name . '.');
-    }
-
-    /**
      * Handle Firebase Google authentication callback via AJAX.
      */
     public function handleFirebaseLogin(Request $request)
@@ -137,13 +82,15 @@ class GoogleAuthController extends Controller
             ->first();
 
         if ($user) {
-            $user->update([
+            // BUG-025: google_id is not mass-assignable; set it explicitly.
+            $user->forceFill([
                 'google_id' => $user->google_id ?: $uid,
                 'avatar'    => $user->avatar ?: $avatar,
                 'email_verified_at' => $user->email_verified_at ?: now(),
-            ]);
+            ])->save();
         } else {
-            $user = User::create([
+            $user = new User;
+            $user->forceFill([
                 'name'              => $name,
                 'email'             => $email,
                 'google_id'         => $uid,
@@ -151,7 +98,7 @@ class GoogleAuthController extends Controller
                 'role'              => 'customer',
                 'email_verified_at' => now(),
                 'password'          => null,
-            ]);
+            ])->save();
         }
 
         Auth::login($user, true);
@@ -192,13 +139,15 @@ class GoogleAuthController extends Controller
 
             if ($user) {
                 // Link Google ID and update avatar if not already present
-                $user->update([
+                // BUG-025: google_id is not mass-assignable; set it explicitly.
+                $user->forceFill([
                     'google_id' => $user->google_id ?: $googleUser->getId(),
                     'avatar'    => $user->avatar ?: $googleUser->getAvatar(),
-                ]);
+                ])->save();
             } else {
                 // Create a new customer user
-                $user = User::create([
+                $user = new User;
+                $user->forceFill([
                     'name'              => $googleUser->getName() ?: ($googleUser->getNickname() ?: 'Google User'),
                     'email'             => $googleUser->getEmail(),
                     'google_id'         => $googleUser->getId(),
@@ -206,7 +155,7 @@ class GoogleAuthController extends Controller
                     'role'              => 'customer',
                     'email_verified_at' => now(),
                     'password'          => null,
-                ]);
+                ])->save();
             }
 
             Auth::login($user, true);

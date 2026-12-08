@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 
 class ForgotPasswordController extends Controller
 {
@@ -30,11 +31,11 @@ class ForgotPasswordController extends Controller
     {
         $validated = $request->validate([
             'phone'    => ['required', 'regex:/^[6-9]\d{9}$/'],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', PasswordRule::defaults(), 'confirmed'],
         ], [
             'phone.required' => 'Mobile number is required.',
             'phone.regex'    => 'Enter a valid 10-digit Indian mobile number.',
-            'password.min'   => 'Password must be at least 6 characters.',
+            'password.min'   => 'Password must be at least 10 characters.',
         ]);
 
         $phone = $validated['phone'];
@@ -47,8 +48,14 @@ class ForgotPasswordController extends Controller
             ]);
         }
 
-        // Find user by phone
-        $user = User::where('phone', $phone)->first();
+        // Find user by phone (BUG-018: phone is unique; refuse if legacy duplicates exist)
+        $matches = User::where('phone', $phone)->get();
+        if ($matches->count() > 1) {
+            return back()->withInput()->withErrors([
+                'phone' => 'Multiple accounts share this mobile number. Please contact support.',
+            ]);
+        }
+        $user = $matches->first();
         if (! $user) {
             return back()->withInput()->withErrors([
                 'phone' => 'No account found with this mobile number.',
@@ -71,6 +78,13 @@ class ForgotPasswordController extends Controller
 
     /**
      * Send password reset link to user's email.
+     *
+     * BUG-003 fix: the reset link must only ever reach the mailbox owner.
+     * It is sent by email (Password::sendResetLink, via the user's
+     * ResetPassword notification) and is never returned in the response.
+     * The reply is identical whether or not the account exists, so the
+     * endpoint cannot be used to enumerate registered email addresses.
+     * The broker's status is intentionally ignored for that reason.
      */
     public function sendResetEmail(Request $request)
     {
@@ -78,24 +92,9 @@ class ForgotPasswordController extends Controller
             'email' => 'required|email',
         ]);
 
-        $user = User::where('email', $request->email)->first();
-        if (! $user) {
-            return back()->withInput()->withErrors([
-                'email' => 'We could not find an account with that email address.',
-            ]);
-        }
+        Password::sendResetLink($request->only('email'));
 
-        // Create token for password reset
-        $token = Password::broker()->createToken($user);
-        $resetUrl = route('password.reset', ['token' => $token, 'email' => $user->email]);
-
-        // In production, an email is dispatched. In local dev, we also provide a one-click reset link.
-        $message = 'A password reset link has been created for your email.';
-        
-        return back()->with([
-            'status'     => $message,
-            'reset_link' => $resetUrl,
-        ]);
+        return back()->with('status', 'If an account exists for that email address, a password reset link has been sent to it. Please check your inbox (and spam folder).');
     }
 
     /**
@@ -117,7 +116,7 @@ class ForgotPasswordController extends Controller
         $request->validate([
             'token'    => 'required',
             'email'    => 'required|email',
-            'password' => 'required|string|min:6|confirmed',
+            'password' => ['required', 'string', PasswordRule::defaults(), 'confirmed'],
         ]);
 
         $user = User::where('email', $request->email)->first();

@@ -7,6 +7,7 @@ use App\Support\ValidationRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 
 class CustomerAuthController extends Controller
 {
@@ -67,10 +68,10 @@ class CustomerAuthController extends Controller
                 ValidationRules::name(),
                 [
                     'email'    => 'required|email|unique:users,email|max:100',
-                    'password' => 'required|string|min:6|confirmed',
+                    'password' => ['required', 'string', Password::defaults(), 'confirmed'],
                     'address'  => 'nullable|string|max:255',
                 ],
-                ValidationRules::phone('phone', true),
+                ValidationRules::phone('phone', true, unique: true), // BUG-018
                 ValidationRules::addressFields(false),
                 ValidationRules::avatar()
             ),
@@ -90,7 +91,9 @@ class CustomerAuthController extends Controller
             $avatarPath = $request->file('avatar')->store('avatars', 'public');
         }
 
-        $user = User::create([
+        // BUG-025: role is not mass-assignable; set it explicitly.
+        $user = new User;
+        $user->forceFill([
             'name'        => $validated['name'],
             'email'       => $validated['email'],
             'password'    => Hash::make($validated['password']),
@@ -101,7 +104,7 @@ class CustomerAuthController extends Controller
             'city'        => $validated['city'] ?? null,
             'state'       => $validated['state'] ?? null,
             'postal_code' => $validated['postal_code'] ?? null,
-        ]);
+        ])->save();
 
         // Consume the session flag so it cannot be replayed
         $request->session()->forget($sessionKey);

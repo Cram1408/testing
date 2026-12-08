@@ -1,58 +1,130 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# AchaarG
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+AchaarG is a Laravel e-commerce store for traditional Indian pickles
+(achaar), sweet pickles/murabba, royal mukhwas and ayurvedic digestives.
+It includes a customer storefront, cart and checkout (Cash on Delivery
+and online payment via Razorpay), order tracking, a customer account
+area, an admin portal (products, inventory, orders, customers, reports,
+settings, staff/roles), Google sign-in via Firebase, phone-OTP flows,
+and a small JWT-authenticated JSON API.
 
-## About Laravel
+## Tech stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.4 recommended (composer.json requires PHP ^8.3; some locked
+  dependencies need 8.4) with Composer 2
+- Laravel 13
+- SQLite for local development (MySQL/PostgreSQL also work via `.env`)
+- Vite + Tailwind CSS for front-end assets (Node.js + npm)
+- Razorpay for online payments, Firebase Auth for Google sign-in / OTP
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Local setup
 
 ```bash
-composer require laravel/boost --dev
+git clone <repository-url> achaarg
+cd achaarg
 
-php artisan boost:install
+composer install
+cp .env.example .env        # Windows: copy .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Edit `.env` (see the table below). For local development you may set
+`APP_DEBUG=true` and `LOG_LEVEL=debug` in your own `.env` — never in
+production. Then create and seed the database and build assets:
 
-## Contributing
+```bash
+php artisan migrate --seed
+php artisan storage:link
+npm install
+npm run build               # or: npm run dev  (while developing)
+php artisan serve           # http://localhost:8000
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Seeding creates the product catalog plus an admin and a demo customer
+account. Their passwords come from `SEED_ADMIN_PASSWORD` /
+`SEED_DEMO_PASSWORD`; if those are unset, a random password is
+generated and printed once by the seeder — save it then, it is not
+stored anywhere readable. Never seed demo accounts into production,
+and rotate any credential that was ever committed to source control.
 
-## Code of Conduct
+## Environment variables
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Copy `.env.example` to `.env` and fill in real values. `.env` must
+never be committed.
 
-## Security Vulnerabilities
+| Variable | Purpose |
+| --- | --- |
+| `APP_NAME`, `APP_ENV`, `APP_URL` | App identity; `APP_ENV=production` when deployed |
+| `APP_KEY` | Generated by `php artisan key:generate`; keep secret |
+| `APP_DEBUG` | `false` in production (the example ships `false`) |
+| `LOG_LEVEL` | `warning` or `error` in production |
+| `DB_CONNECTION`, `DB_DATABASE`, `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` | Database connection (SQLite by default) |
+| `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | Session/cache/queue backends |
+| `RAZORPAY_KEY`, `RAZORPAY_SECRET` | Razorpay API keys. Required for online payment; without them online payment must stay disabled (Cash on Delivery still works). Use test keys locally, live keys only in production |
+| `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID`, `FIREBASE_MEASUREMENT_ID` | Firebase web config (Firebase Console → Project settings → Your apps → Web app). Required for Google sign-in and phone OTP; there are no hard-coded defaults, and those features fail closed when unset |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Google OAuth (Socialite) credentials, if that flow is used |
+| `JWT_SECRET` | Secret used to sign API JWTs. Set a long random value; if unset it falls back to `APP_KEY` |
+| `JWT_ALGO`, `JWT_TTL`, `JWT_REFRESH_TTL` | JWT algorithm and access/refresh token lifetimes (seconds) |
+| `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD` | Passwords for the seeded admin/demo accounts; random and printed once if unset |
+| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Outgoing mail (password resets etc.). Use `log` locally so no real mail is sent |
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Running
 
-## License
+```bash
+php artisan serve           # development server
+npm run dev                 # Vite dev server with hot reload
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Storefront: `/` · Shop: `/shop` · Customer login: `/login` ·
+Admin portal: `/admin` (login at `/admin/login`).
+
+### JSON API
+
+JWT auth endpoints live under `/api/auth` (`register`, `login`,
+`refresh`, `me`, `logout`). Send the access token only in the
+`Authorization: Bearer <token>` header — tokens in the query string,
+request body or cookies are rejected.
+
+## Tests
+
+```bash
+php artisan test
+```
+
+The suite is self-contained: it runs against an in-memory SQLite
+database (`phpunit.xml`), migrates and seeds what it needs, and never
+touches your development database. No `.env` or seeded credentials are
+required.
+
+## Deployment checklist
+
+1. Set `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`
+   (or `error`), a real `APP_URL` (HTTPS), and a fresh `APP_KEY`.
+2. Fill in production Razorpay **live** keys, Firebase config,
+   `JWT_SECRET`, mail credentials and database credentials via the
+   server environment / `.env` on the server only.
+3. `composer install --no-dev --optimize-autoloader`
+4. `npm ci && npm run build`
+5. `php artisan migrate --force` (do **not** run the demo seeder in
+   production; create the admin account deliberately and store its
+   password in a password manager).
+6. `php artisan storage:link`, then cache config/routes/views:
+   `php artisan config:cache && php artisan route:cache && php artisan view:cache`
+   (re-run after any `.env` change).
+7. Point the web server document root at `public/`, enforce HTTPS,
+   and make `storage/` and `bootstrap/cache/` writable by the web user.
+8. Back up the database and `storage/app` regularly, and verify a
+   restore works.
+
+## Security notes
+
+- Never commit `.env`, real API keys, or seeded/demo passwords. Treat
+  any credential that has appeared in the repository as compromised
+  and rotate it on every deployment that used it.
+- `role` and `google_id` on the `User` model are intentionally not
+  mass-assignable; trusted code sets them explicitly.
+- API JWTs are accepted from the `Authorization` header only.
+- Online payment must fail closed in production when Razorpay keys
+  are missing; sandbox/test payment flows are for local/testing only.
+- Keep `APP_DEBUG=false` in production so error pages never leak
+  configuration or stack traces.

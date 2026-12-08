@@ -9,6 +9,7 @@ use App\Support\ValidationRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Symfony\Component\HttpFoundation\Response;
 
 class JwtAuthController extends Controller
@@ -25,10 +26,10 @@ class JwtAuthController extends Controller
                 ValidationRules::name(),
                 [
                     'email'    => ['required', 'email', 'max:100', 'unique:users,email'],
-                    'password' => ['required', 'string', 'min:6', 'confirmed'],
+                    'password' => ['required', 'string', Password::defaults(), 'confirmed'],
                     'address'  => 'nullable|string|max:255',
                 ],
-                ValidationRules::phone('phone', true),
+                ValidationRules::phone('phone', true, unique: true), // BUG-018
                 ValidationRules::addressFields(false),
                 ValidationRules::avatar()
             ),
@@ -37,7 +38,7 @@ class JwtAuthController extends Controller
                 'email.email'        => 'Please provide a valid email address.',
                 'email.unique'       => 'An account with this email address already exists.',
                 'password.required'  => 'Password is required.',
-                'password.min'       => 'Password must be at least 6 characters.',
+                'password.min'       => 'Password must be at least 10 characters.',
                 'password.confirmed' => 'Password confirmation does not match.',
             ])
         );
@@ -47,7 +48,9 @@ class JwtAuthController extends Controller
             $avatarPath = $request->file('avatar')->store('avatars', 'public');
         }
 
-        $user = User::create([
+        // BUG-025: role is not mass-assignable; set it explicitly.
+        $user = new User;
+        $user->forceFill([
             'name'              => $validated['name'],
             'email'             => strtolower($validated['email']),
             'password'          => Hash::make($validated['password']),
@@ -59,7 +62,7 @@ class JwtAuthController extends Controller
             'state'             => $validated['state'] ?? null,
             'postal_code'       => $validated['postal_code'] ?? null,
             'email_verified_at' => now(),
-        ]);
+        ])->save();
 
         $tokenData = $this->jwtService->generateTokenPair($user);
 
@@ -114,7 +117,23 @@ class JwtAuthController extends Controller
         return response()->json([
             'status' => 'success',
             'data'   => [
-                'user'    => $user,
+                // BUG-012: explicit allow-list, never the raw model
+                // (which serialised password hash + remember_token).
+                'user'    => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'avatar' => $user->avatar,
+                    'role' => $user->role,
+                    'address' => $user->address,
+                    'city' => $user->city,
+                    'state' => $user->state,
+                    'postal_code' => $user->postal_code,
+                    'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+                    'created_at' => $user->created_at?->toIso8601String(),
+                    'updated_at' => $user->updated_at?->toIso8601String(),
+                ],
                 'token'   => [
                     'jti'        => $payload->jti ?? null,
                     'issued_at'  => isset($payload->iat) ? date('Y-m-d H:i:s', $payload->iat) : null,

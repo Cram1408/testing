@@ -18,9 +18,8 @@ class CustomerAccountController extends Controller
     public function profile()
     {
         $user = Auth::user();
-        $ordersCount = Order::where('user_id', $user->id)
-            ->orWhere('customer_email', $user->email)
-            ->count();
+        // BUG-023: match by user_id only; guest orders with an unverified email are not owned.
+        $ordersCount = Order::where('user_id', $user->id)->count();
 
         return view('customer.profile', compact('user', 'ordersCount'));
     }
@@ -28,8 +27,7 @@ class CustomerAccountController extends Controller
     public function orders()
     {
         $user = Auth::user();
-        $orders = Order::where('user_id', $user->id)
-            ->orWhere('customer_email', $user->email)
+        $orders = Order::where('user_id', $user->id) // BUG-023
             ->with(['items.product', 'items.variant'])
             ->latest()
             ->paginate(10);
@@ -46,7 +44,7 @@ class CustomerAccountController extends Controller
         $validated = $request->validate(
             array_merge(
                 ValidationRules::name(),
-                ValidationRules::phone('phone', false),
+                ValidationRules::phone('phone', false, unique: true, ignoreId: $user->id), // BUG-018
                 ['address' => 'nullable|string|max:255'],
                 ValidationRules::addressFields(false),
                 ValidationRules::avatar(),
@@ -88,10 +86,7 @@ class CustomerAccountController extends Controller
         $user = Auth::user();
 
         return Order::where('order_number', $orderNumber)
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                    ->orWhere('customer_email', $user->email);
-            })
+            ->where('user_id', $user->id) // BUG-023
             ->with(['items.product', 'items.variant'])
             ->firstOrFail();
     }

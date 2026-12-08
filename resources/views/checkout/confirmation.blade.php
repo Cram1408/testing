@@ -41,11 +41,11 @@
                 <i class="fa-solid fa-map-location-dot"></i>
                 <span>Track Live Delivery Status</span>
             </a>
-            <a href="{{ route('order.invoice', ['orderNumber' => $order->order_number, 'download' => 1]) }}" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs transition-all flex items-center justify-center gap-2">
+            <a href="{{ \App\Support\OrderAccess::invoiceUrl($order, ['download' => 1]) }}" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs transition-all flex items-center justify-center gap-2">
                 <i class="fa-solid fa-file-arrow-down text-amber-800"></i>
                 <span>Download Invoice</span>
             </a>
-            <a href="{{ route('order.invoice', ['orderNumber' => $order->order_number, 'print' => 1]) }}" target="_blank" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs transition-all flex items-center justify-center gap-2">
+            <a href="{{ \App\Support\OrderAccess::invoiceUrl($order, ['print' => 1]) }}" target="_blank" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs transition-all flex items-center justify-center gap-2">
                 <i class="fa-solid fa-print text-amber-700"></i>
                 <span>Print Invoice</span>
             </a>

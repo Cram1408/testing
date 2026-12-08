@@ -22,11 +22,16 @@ class Order extends Model
         'subtotal',
         'shipping_fee',
         'discount_amount',
+        'coupon_code',
         'total_amount',
         'payment_method',
         'payment_status',
         'order_status',
         'tracking_number',
+        'gateway_order_id',
+        'gateway_payment_id',
+        'gateway_amount',
+        'gateway_currency',
         'courier_name',
         'notes',
     ];
@@ -36,6 +41,7 @@ class Order extends Model
         'shipping_fee' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'total_amount' => 'decimal:2',
+        'gateway_amount' => 'integer',
     ];
 
     public function user()

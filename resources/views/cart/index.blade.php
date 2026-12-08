@@ -138,10 +138,14 @@
                     <span class="font-extrabold text-2xl text-amber-900">₹{{ number_format($total, 2) }}</span>
                 </div>
 
-                <a href="{{ route('checkout.index') }}" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-800 hover:to-amber-950 text-white font-bold text-sm shadow-xl shadow-amber-900/20 active:scale-95 transition-all flex items-center justify-center gap-2">
+                <form method="GET" action="{{ route('checkout.index') }}" class="space-y-2">
+                    <label class="text-xs font-bold text-slate-900 block">Coupon Code</label>
+                    <input type="text" name="coupon_code" placeholder="e.g. WELCOME10" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono font-bold uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <button type="submit" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-800 hover:to-amber-950 text-white font-bold text-sm shadow-xl shadow-amber-900/20 active:scale-95 transition-all flex items-center justify-center gap-2">
                     <span>Proceed to Checkout</span>
                     <i class="fa-solid fa-arrow-right text-xs"></i>
-                </a>
+                    </button>
+                </form>
 
                 <div class="p-3 bg-amber-50/60 rounded-xl border border-amber-100 text-[11px] text-amber-900 text-center space-y-1">
                     <p class="font-bold"><i class="fa-solid fa-shield-check mr-1"></i> Safe & Tamper-Proof Packaging</p>

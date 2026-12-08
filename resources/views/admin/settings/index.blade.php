@@ -203,9 +203,13 @@
                                     @endif
                                 </div>
 
-                                <a href="{{ route('admin.settings.coupon.remove', $cpn['code']) }}" onclick="return confirm('Remove coupon {{ $cpn['code'] }}?');" class="p-2 text-amber-400 hover:text-rose-600 transition-colors" title="Delete Coupon">
-                                    <i class="fa-solid fa-trash-can text-xs"></i>
-                                </a>
+                                <form method="POST" action="{{ route('admin.settings.coupon.remove', $cpn['code']) }}" onsubmit="return confirm('Remove coupon {{ $cpn['code'] }}?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="p-2 text-amber-400 hover:text-rose-600 transition-colors" title="Delete Coupon">
+                                        <i class="fa-solid fa-trash-can text-xs"></i>
+                                    </button>
+                                </form>
                             </div>
                         @endforeach
                     </div>

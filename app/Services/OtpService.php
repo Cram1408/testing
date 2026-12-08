@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\OtpVerification;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Hash;
 
 class OtpService
 {
@@ -32,7 +32,7 @@ class OtpService
 
         OtpVerification::create([
             'phone'      => $phone,
-            'otp'        => $otp,
+            'otp'        => Hash::make($otp), // BUG-020: hashed at rest
             'purpose'    => $purpose,
             'is_used'    => false,
             'attempts'   => 0,
@@ -40,8 +40,7 @@ class OtpService
         ]);
 
         // In production, integrate with an SMS gateway (e.g., Twilio / MSG91).
-        // For development, we log it so you can read it from storage/logs/laravel.log.
-        Log::info("[OTP] Phone: {$phone} | Code: {$otp} | Purpose: {$purpose} | Expires: {$expiresAt}");
+        // BUG-020: never log the OTP code (dev_otp JSON is local-only, in OtpController).
 
         return ['otp' => $otp, 'expires_at' => $expiresAt];
     }
@@ -76,7 +75,7 @@ class OtpService
             return ['success' => false, 'message' => 'Too many failed attempts. Please request a new OTP.'];
         }
 
-        if ($record->otp !== $enteredOtp) {
+        if (! Hash::check($enteredOtp, $record->otp)) { // BUG-020
             $remaining = 5 - $record->attempts;
             return [
                 'success' => false,

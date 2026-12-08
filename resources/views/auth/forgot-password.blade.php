@@ -22,14 +22,6 @@
                     <i class="fa-solid fa-circle-check text-emerald-600 text-sm"></i>
                     <span class="font-semibold">{{ session('status') }}</span>
                 </div>
-                @if(session('reset_link'))
-                    <div class="p-2.5 bg-white/80 rounded-lg border border-emerald-200 text-[11px] break-all">
-                        <span class="text-slate-500 font-medium">Direct Reset Link (Local Dev):</span><br>
-                        <a href="{{ session('reset_link') }}" class="font-bold text-amber-800 hover:underline">
-                            Click here to reset your password →
-                        </a>
-                    </div>
-                @endif
             </div>
         @endif
 
@@ -200,7 +192,8 @@
         measurementId: "{{ config('services.firebase.measurement_id') }}"
     };
 
-    if (typeof firebase !== 'undefined' && !firebase.apps.length) {
+    // BUG-029: Firebase config comes from the environment; skip init when unset.
+    if (typeof firebase !== 'undefined' && firebaseConfig.apiKey && firebaseConfig.projectId && !firebase.apps.length) {
         firebase.initializeApp(firebaseConfig);
     }
 
@@ -387,7 +380,7 @@
                     body: JSON.stringify({
                         phone: phone,
                         otp: otp,
-                        firebase_verified: true,
+                        id_token: idToken,
                         purpose: 'password_reset'
                     })
                 });

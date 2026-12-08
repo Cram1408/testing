@@ -163,6 +163,9 @@
                             </label>
                         @endif
 
+                        @if(!$enableOnline && !$enableCod)
+                            <p class="text-xs font-bold text-rose-600">Online payments and Cash on Delivery are currently unavailable. Please contact support.</p>
+                        @endif
                         @if($enableCod)
                             <!-- Cash on Delivery -->
                             <label class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all hover:border-amber-400 border-slate-200 bg-white">
@@ -214,6 +217,12 @@
                             {{ $shipping == 0 ? 'FREE' : '₹' . number_format($shipping, 2) }}
                         </span>
                     </div>
+                    @if(($discount ?? 0) > 0)
+                    <div class="flex justify-between text-emerald-700">
+                        <span>Coupon Discount ({{ $couponCode }})</span>
+                        <span class="font-bold">− ₹{{ number_format($discount, 2) }}</span>
+                    </div>
+                    @endif
                     <div class="flex justify-between">
                         <span>GST / Taxes</span>
                         <span class="font-bold text-emerald-700">Included</span>
@@ -223,6 +232,15 @@
                 <div class="pt-4 border-t border-slate-200 flex justify-between items-baseline">
                     <span class="font-bold text-sm text-slate-900">Total Payable</span>
                     <span class="font-extrabold text-2xl text-amber-900">₹{{ number_format($total, 2) }}</span>
+                </div>
+
+                <!-- Coupon (BUG-015) -->
+                <div>
+                    <label class="text-xs font-bold text-slate-900 block mb-1.5">Coupon Code</label>
+                    <input type="text" name="coupon_code" value="{{ old('coupon_code', $couponCode ?? '') }}" placeholder="e.g. WELCOME10" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono font-bold uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    @if(!empty($couponError)) <p class="text-rose-600 text-[11px] mt-1">{{ $couponError }}</p> @endif
+                    @error('coupon_code') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
+                    <p class="text-[10px] text-slate-400 mt-1">Discount is validated and applied when you place the order.</p>
                 </div>
 
                 <!-- Submit Button -->

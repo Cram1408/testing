@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Services\AdminRoleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class AdminManagementController extends Controller
 {
@@ -40,14 +42,17 @@ class AdminManagementController extends Controller
     {
         $validated = $this->validateAdmin($request);
 
-        $user = User::create([
+        // BUG-025: role is not mass-assignable; this trusted, super-admin
+        // only path sets it explicitly via forceFill().
+        $user = new User;
+        $user->forceFill([
             'name'              => $validated['name'],
             'email'             => strtolower($validated['email']),
             'password'          => Hash::make($validated['password']),
             'role'              => $validated['role_type'],
             'phone'             => $validated['phone'] ?? null,
             'email_verified_at' => now(),
-        ]);
+        ])->save();
 
         $this->assignRoleAndPermissions($user, $validated);
 
@@ -83,7 +88,8 @@ class AdminManagementController extends Controller
             $updateData['password'] = Hash::make($validated['password']);
         }
 
-        $admin->update($updateData);
+        // BUG-025: $updateData contains 'role', which is not mass-assignable.
+        $admin->forceFill($updateData)->save();
         $this->assignRoleAndPermissions($admin, $validated);
 
         return redirect()->route('admin.admins.index')->with('success', "Administrator {$admin->name} updated successfully.");
@@ -94,7 +100,7 @@ class AdminManagementController extends Controller
      */
     public function toggleStatus(User $admin)
     {
-        if ($admin->email === 'adminram14@achaarg.com' || $admin->id === auth()->id()) {
+        if ($admin->isSuperAdmin() || $admin->id === auth()->id()) {
             return back()->with('error', 'You cannot deactivate the primary Super Administrator or your own account.');
         }
 
@@ -114,7 +120,7 @@ class AdminManagementController extends Controller
      */
     public function destroy(User $admin)
     {
-        if ($admin->email === 'adminram14@achaarg.com' || $admin->id === auth()->id()) {
+        if ($admin->isSuperAdmin() || $admin->id === auth()->id()) {
             return back()->with('error', 'You cannot delete the primary Super Administrator or your own active account.');
         }
 
@@ -127,7 +133,9 @@ class AdminManagementController extends Controller
     private function validateAdmin(Request $request, ?int $ignoreId = null): array
     {
         $uniqueEmail = $ignoreId ? 'unique:users,email,' . $ignoreId : 'unique:users,email';
-        $passwordRule = $ignoreId ? 'nullable|string|min:6|confirmed' : 'required|string|min:6|confirmed';
+        $passwordRule = $ignoreId
+            ? ['nullable', 'string', Password::defaults(), 'confirmed']
+            : ['required', 'string', Password::defaults(), 'confirmed'];
 
         return $request->validate([
             'name'       => 'required|string|max:100',
@@ -137,7 +145,7 @@ class AdminManagementController extends Controller
             'role_title' => 'required|string|max:100',
             'modules'    => 'nullable|array',
             'modules.*'  => 'string',
-            'phone'      => 'nullable|string|max:20',
+            'phone'      => ['nullable', 'string', 'max:20', Rule::unique('users', 'phone')->ignore($ignoreId)], // BUG-018
         ]);
     }
 

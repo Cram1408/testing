@@ -64,7 +64,7 @@
                     @csrf
                     <input type="hidden" name="reason" id="rzp_fail_reason">
                 </form>
-            @else
+            @elseif($gateway['mode'] === 'sandbox')
                 <div class="flex items-center justify-between border-b border-amber-100 pb-4">
                     <div>
                         <h2 class="font-serif-heading font-bold text-lg text-slate-900">AchaarG Payment Gateway</h2>
@@ -138,6 +138,11 @@
                             Simulate Payment Failure
                         </button>
                     </form>
+                </div>
+            @else
+                <div class="p-5 rounded-2xl bg-rose-50 border border-rose-200 space-y-2">
+                    <h2 class="font-serif-heading font-bold text-lg text-slate-900">Online payment unavailable</h2>
+                    <p class="text-xs text-slate-600">We could not start an online payment for this order. Your order has not been marked as paid. Please switch to Cash on Delivery below or cancel and try again later.</p>
                 </div>
             @endif
 
@@ -230,7 +235,7 @@
     });
 </script>
 @endpush
-@else
+@elseif($gateway['mode'] === 'sandbox')
 @push('scripts')
 <script>
     function switchSandboxTab(tab) {
