@@ -187,22 +187,22 @@
                 </div>
 
                 <!-- Desktop Nav Links -->
-                <nav class="hidden lg:flex items-center gap-0.5 xl:gap-1.5 text-xs xl:text-sm font-semibold text-slate-700 shrink-0">
-                    <a href="{{ route('home') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('home') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                <nav class="hidden lg:flex items-center gap-0 xl:gap-0.5 text-[11px] xl:text-xs 2xl:text-sm font-semibold text-slate-700 shrink-0">
+                    <a href="{{ route('home') }}" class="px-1.5 xl:px-2.5 py-2 rounded-lg whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('home') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Home
                     </a>
-                    <a href="{{ route('shop.index') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('shop.index') && !request('category') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('shop.index') }}" class="px-1.5 xl:px-2.5 py-2 rounded-lg text-center whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('shop.index') && !request('category') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         All Products
                     </a>
-                    @foreach($navCategories->take(2) as $navCat)
-                    <a href="{{ route('shop.category', $navCat->slug) }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === $navCat->slug ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    @foreach($navCategories->take(4) as $navCat)
+                    <a href="{{ route('shop.category', $navCat->slug) }}" class="px-1.5 xl:px-2.5 py-2 rounded-lg text-center leading-tight max-w-[6.5rem] xl:max-w-[8rem] 2xl:max-w-none hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request('category') === $navCat->slug ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         {{ $navCat->name }}
                     </a>
                     @endforeach
-                    <a href="{{ route('about') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg text-center whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('about') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('about') }}" class="px-1.5 xl:px-2.5 py-2 rounded-lg text-center whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('about') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Our Heritage
                     </a>
-                    <a href="{{ route('contact') }}" class="px-2.5 xl:px-3.5 py-2 rounded-lg whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('contact') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
+                    <a href="{{ route('contact') }}" class="px-1.5 xl:px-2.5 py-2 rounded-lg whitespace-nowrap hover:text-amber-700 hover:bg-amber-50 transition-colors {{ request()->routeIs('contact') ? 'text-amber-700 bg-amber-50 font-bold' : '' }}">
                         Contact
                     </a>
                 </nav>
